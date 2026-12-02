@@ -1,0 +1,155 @@
+package de.rewuschel.tagesplan
+
+import android.Manifest
+import android.app.NotificationChannel
+import android.app.NotificationManager
+import android.app.PendingIntent
+import android.content.Context
+import android.content.Intent
+import android.content.pm.PackageManager
+import android.os.Build
+
+object Notify {
+    // "plan" was IMPORTANCE_DEFAULT; a channel's importance cannot change after creation,
+    // so plan changes moved to a new channel that pops up on screen.
+    private const val OLD_CHANNEL = "plan"
+    private const val CHANNEL = "plan-change"
+    private const val REMIND = "remind"
+    private const val UPDATE = "update"
+
+    private fun channel(ctx: Context): NotificationManager {
+        val nm = ctx.getSystemService(NotificationManager::class.java)
+        if (nm.getNotificationChannel(OLD_CHANNEL) != null) nm.deleteNotificationChannel(OLD_CHANNEL)
+        if (nm.getNotificationChannel(CHANNEL) == null) {
+            nm.createNotificationChannel(
+                NotificationChannel(CHANNEL, "Planänderungen", NotificationManager.IMPORTANCE_HIGH).apply {
+                    description = "Meldung, wenn ein Termin dazukommt, entfällt oder sich ändert"
+                }
+            )
+        }
+        if (nm.getNotificationChannel(REMIND) == null) {
+            nm.createNotificationChannel(
+                NotificationChannel(REMIND, "Erinnerung vor Terminen", NotificationManager.IMPORTANCE_HIGH).apply {
+                    description = "Ein paar Minuten vor jedem Termin"
+                }
+            )
+        }
+        if (nm.getNotificationChannel(UPDATE) == null) {
+            nm.createNotificationChannel(
+                NotificationChannel(UPDATE, "App-Updates", NotificationManager.IMPORTANCE_DEFAULT).apply {
+                    description = "Neue Version der App verfügbar"
+                }
+            )
+        }
+        return nm
+    }
+
+    fun allowed(ctx: Context): Boolean =
+        Build.VERSION.SDK_INT < 33 ||
+            ctx.checkSelfPermission(Manifest.permission.POST_NOTIFICATIONS) == PackageManager.PERMISSION_GRANTED
+
+    /** Permission granted, app notifications on, and the plan-change channel not muted by the user. */
+    fun planAlertsOn(ctx: Context): Boolean {
+        if (!allowed(ctx)) return false
+        val nm = channel(ctx)
+        if (!nm.areNotificationsEnabled()) return false
+        return nm.getNotificationChannel(CHANNEL)?.importance != NotificationManager.IMPORTANCE_NONE
+    }
+
+    /**
+     * Appointment titles are health data. On the lock screen show only a neutral
+     * line; the details appear after unlock.
+     */
+    private fun android.app.Notification.Builder.private(ctx: Context, channel: String, text: String) = apply {
+        setVisibility(android.app.Notification.VISIBILITY_PRIVATE)
+        setPublicVersion(
+            android.app.Notification.Builder(ctx, channel)
+                .setSmallIcon(R.drawable.ic_notify)
+                .setColor(0xFFFFCC00.toInt())
+                .setContentTitle("Tagesplan")
+                .setContentText(text)
+                .build()
+        )
+    }
+
+    fun planChanged(ctx: Context, change: PlanChange, entries: List<Entry>) {
+        if (!allowed(ctx)) return
+        val msg = Changes.message(change, entries, Store.hidden(ctx)) { Days.relative(it) + ", " + Days.short(it) } ?: return
+        val (title, text, big) = msg
+
+        val open = PendingIntent.getActivity(
+            ctx, 2, Intent(ctx, LoginActivity::class.java),
+            PendingIntent.FLAG_IMMUTABLE or PendingIntent.FLAG_UPDATE_CURRENT,
+        )
+        val n = android.app.Notification.Builder(ctx, CHANNEL)
+            .setSmallIcon(R.drawable.ic_notify)
+            .setColor(0xFFFFCC00.toInt())
+            .setContentTitle(title)
+            .setContentText(text)
+            .setStyle(android.app.Notification.BigTextStyle().bigText(big))
+            .setCategory(android.app.Notification.CATEGORY_EVENT)
+            .private(ctx, CHANNEL, "Dein Plan hat sich geändert")
+            .setContentIntent(open)
+            .setAutoCancel(true)
+            .build()
+        channel(ctx).notify(1, n)
+    }
+
+    fun reminder(ctx: Context, e: Entry, minutes: Int) {
+        if (!allowed(ctx)) return
+        val open = PendingIntent.getActivity(
+            ctx, 5, Intent(ctx, LoginActivity::class.java),
+            PendingIntent.FLAG_IMMUTABLE or PendingIntent.FLAG_UPDATE_CURRENT,
+        )
+        val sub = listOf(e.place, e.note).filter { it.isNotBlank() }.joinToString(" · ")
+        val n = android.app.Notification.Builder(ctx, REMIND)
+            .setSmallIcon(R.drawable.ic_notify)
+            .setColor(0xFFFFCC00.toInt())
+            .setContentTitle("In $minutes Min: ${e.title}")
+            .setContentText("${e.start}" + (if (e.end.isNotEmpty()) "–${e.end}" else "") + (if (sub.isNotEmpty()) " · $sub" else ""))
+            .setStyle(android.app.Notification.BigTextStyle())
+            .setCategory(android.app.Notification.CATEGORY_REMINDER)
+            .private(ctx, REMIND, "Termin in $minutes Min.")
+            .setContentIntent(open)
+            .setAutoCancel(true)
+            .setTimeoutAfter(minutes * 60_000L + 15 * 60_000L)
+            .build()
+        channel(ctx).notify(Reminders.key(e).hashCode(), n)
+    }
+
+    fun update(ctx: Context, info: Updates.Info) {
+        if (!allowed(ctx)) return
+        val open = PendingIntent.getActivity(
+            ctx, 6, Intent(Intent.ACTION_VIEW, android.net.Uri.parse(Updates.PAGE)),
+            PendingIntent.FLAG_IMMUTABLE or PendingIntent.FLAG_UPDATE_CURRENT,
+        )
+        val n = android.app.Notification.Builder(ctx, UPDATE)
+            .setSmallIcon(R.drawable.ic_notify)
+            .setColor(0xFFFFCC00.toInt())
+            .setContentTitle("Tagesplan ${info.name} ist da")
+            .setContentText(info.notes.ifEmpty { "Tippen zum Herunterladen" })
+            .setStyle(android.app.Notification.BigTextStyle().bigText(info.notes.ifEmpty { "Tippen zum Herunterladen" }))
+            .setContentIntent(open)
+            .setAutoCancel(true)
+            .build()
+        channel(ctx).notify(3, n)
+    }
+
+    /** The installer needs one tap (first self-update, or Android 11 and older). */
+    fun installReady(ctx: Context, confirm: Intent, name: String) {
+        if (!allowed(ctx)) return
+        val open = PendingIntent.getActivity(
+            ctx, 8, confirm.addFlags(Intent.FLAG_ACTIVITY_NEW_TASK),
+            PendingIntent.FLAG_IMMUTABLE or PendingIntent.FLAG_UPDATE_CURRENT,
+        )
+        val n = android.app.Notification.Builder(ctx, UPDATE)
+            .setSmallIcon(R.drawable.ic_notify)
+            .setColor(0xFFFFCC00.toInt())
+            .setContentTitle("Tagesplan $name bereit")
+            .setContentText("Tippen zum Installieren")
+            .setContentIntent(open)
+            .setAutoCancel(true)
+            .build()
+        channel(ctx).notify(3, n)
+    }
+}

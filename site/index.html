@@ -1,0 +1,146 @@
+<!doctype html>
+<html lang="de">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<meta name="robots" content="noindex">
+<title>Tagesplan Widget</title>
+<style>
+  /* Fonts served from this site, no third-party requests. */
+  @font-face { font-family: Nunito; font-weight: 400; font-display: swap; src: url(fonts/nunito_400.ttf) format("truetype"); }
+  @font-face { font-family: Nunito; font-weight: 700; font-display: swap; src: url(fonts/nunito_700.ttf) format("truetype"); }
+  @font-face { font-family: Nunito; font-weight: 800; font-display: swap; src: url(fonts/nunito_800.ttf) format("truetype"); }
+  :root {
+    --yellow: #ffcc00; --yellow-soft: #fff4c2; --ink: #111827; --sub: #4b5563; --muted: #6b7280;
+    --line: #d1d5db; --row1: #f9fafb; --row2: #f3f4f6; --section: #e5e7eb; --footer: #3c3c3c; --bg: #ffffff;
+  }
+  * { box-sizing: border-box; }
+  html, body { margin: 0; }
+  body { background: var(--bg); color: var(--ink); font: 17px/1.55 Nunito, ui-sans-serif, system-ui, sans-serif; }
+  .wrap { max-width: 720px; margin: 0 auto; padding: 0 16px; }
+
+  .top { display: flex; align-items: center; gap: 10px; height: 68px; font-weight: 800; font-size: 22px; }
+  .top svg { width: 30px; height: 30px; }
+
+  .band { background: var(--yellow); padding: 28px 0 30px; }
+  .band h1 { margin: 0; font-size: 30px; font-weight: 800; line-height: 1.2; }
+  .band p { margin: 6px 0 20px; font-size: 18px; }
+  .dl { display: inline-flex; align-items: center; gap: 10px; background: var(--ink); color: #fff; text-decoration: none;
+        font-weight: 800; letter-spacing: .03em; text-transform: uppercase; font-size: 15px; padding: 15px 22px; border-radius: 6px; }
+  .dl:hover { background: #000; }
+  .meta { font-size: 14px; margin-top: 10px; }
+
+  .section { background: var(--section); font-weight: 800; text-transform: uppercase; font-size: 16px; padding: 14px 0; margin-top: 36px; }
+
+  .demo { display: grid; grid-template-columns: minmax(0, 380px) 1fr; gap: 28px; align-items: start; padding-top: 22px; }
+  @media (max-width: 640px) { .demo { grid-template-columns: 1fr; } }
+  .widget { border-radius: 18px; overflow: hidden; background: #fff; box-shadow: 0 10px 25px -8px rgba(0,0,0,.25), 0 0 0 1px rgba(0,0,0,.05); }
+  .wh { background: var(--yellow); padding: 10px 14px 10px 16px; display: flex; justify-content: space-between; align-items: center; }
+  .wh .rel { font-size: 11px; font-weight: 800; letter-spacing: .06em; color: #5c4a00; }
+  .wh .day { font-size: 19px; font-weight: 800; line-height: 1.2; }
+  .wh .st { font-size: 11px; color: #5c4a00; }
+  .wh svg { width: 22px; height: 22px; }
+  .row { display: flex; background: var(--row1); }
+  .row:nth-child(even) { background: var(--row2); }
+  .row .mk { width: 5px; flex: none; }
+  .row .tm { width: 54px; flex: none; padding: 9px 0 9px 9px; font-variant-numeric: tabular-nums; }
+  .row .tm b { display: block; font-size: 14px; font-weight: 800; } .row .tm span { font-size: 12px; color: var(--sub); }
+  .row .bd { padding: 9px 12px 9px 6px; min-width: 0; }
+  .row .tg { font-size: 10px; font-weight: 800; letter-spacing: .06em; color: #8a6d00; }
+  .row .ti { font-size: 15px; font-weight: 700; } .row .pl { font-size: 12.5px; color: var(--sub); }
+  .row.done { opacity: .5; }
+  .row.now { background: var(--yellow-soft) !important; } .row.now .mk { background: var(--yellow); }
+
+  ul.feat { margin: 0; padding: 0; list-style: none; }
+  ul.feat li { padding: 10px 0 10px 30px; position: relative; border-bottom: 1px solid var(--section); }
+  ul.feat li:last-child { border-bottom: 0; }
+  ul.feat li::before { content: ""; position: absolute; left: 4px; top: 17px; width: 12px; height: 12px; border-radius: 3px; background: var(--yellow); }
+  ul.feat b { font-weight: 800; }
+
+  ol.steps { counter-reset: s; list-style: none; margin: 0; padding: 18px 0 0; }
+  ol.steps li { counter-increment: s; display: flex; gap: 14px; padding: 12px 16px; background: var(--row1); }
+  ol.steps li:nth-child(even) { background: var(--row2); }
+  ol.steps li::before { content: counter(s); flex: none; width: 28px; height: 28px; border-radius: 50%; background: var(--yellow);
+                        font-weight: 800; display: grid; place-items: center; font-size: 15px; }
+
+  .samsung { margin-top: 22px; border-left: 5px solid var(--yellow); background: var(--row1); padding: 14px 18px 6px; }
+  .samsung h3 { margin: 0 0 6px; font-size: 18px; font-weight: 800; }
+  .samsung p { margin: 0 0 10px; } .samsung ol { margin: 0 0 10px; padding-left: 22px; } .samsung li { margin: 4px 0; }
+  .samsung .hint { color: var(--muted); font-size: 15px; }
+  footer { background: var(--footer); color: #d1d5db; margin-top: 48px; padding: 26px 0 34px; font-size: 15px; }
+  footer b { color: #fff; font-size: 16px; display: block; margin-bottom: 4px; }
+</style>
+</head>
+<body>
+  <div class="wrap top">
+    <svg viewBox="0 0 24 24" aria-hidden="true"><path fill="#e8b800" d="M7,2h2v2h6V2h2v2h2a2,2 0,0 1,2 2v14a2,2 0,0 1,-2 2H5a2,2 0,0 1,-2 -2V6a2,2 0,0 1,2 -2h2zM5,9v11h14V9zM7,11h2v2H7zM11,11h2v2h-2zM15,11h2v2h-2zM7,15h2v2H7zM11,15h2v2h-2z"/></svg>
+    Tagesplan
+  </div>
+
+  <div class="band">
+    <div class="wrap">
+      <h1>Dein Therapieplan auf dem Startbildschirm</h1>
+      <p>Widget für Android: zeigt deine Termine von heute, markiert den aktuellen und meldet sich, wenn der neue Plan da ist.</p>
+      <a class="dl" href="Tagesplan.apk" download>
+        <svg width="18" height="18" viewBox="0 0 24 24" aria-hidden="true"><path fill="currentColor" d="M11 4h2v9.2l3.6-3.6 1.4 1.4-6 6-6-6 1.4-1.4 3.6 3.6zM5 18h14v2H5z"/></svg>
+        APK herunterladen
+      </a>
+      <div class="meta">Android 8 oder neuer · Version {{VERSION}}</div>
+    </div>
+  </div>
+
+  <div class="section"><div class="wrap">So sieht es aus</div></div>
+  <div class="wrap demo">
+    <div class="widget" aria-label="Beispiel-Widget mit erfundenen Terminen">
+      <div class="wh">
+        <div><div class="rel">HEUTE</div><div class="day">Montag, 30.11.</div><div class="st">Stand 10:12 · 1 ausgeblendet</div></div>
+        <svg viewBox="0 0 24 24" aria-hidden="true"><path fill="#111827" d="M17.65,6.35C16.2,4.9 14.21,4 12,4c-4.42,0 -7.99,3.58 -7.99,8s3.57,8 7.99,8c3.73,0 6.84,-2.55 7.73,-6h-2.08c-0.82,2.33 -3.04,4 -5.65,4 -3.31,0 -6,-2.69 -6,-6s2.69,-6 6,-6c1.66,0 3.14,0.69 4.22,1.78L13,11h7V4l-2.35,2.35z"/></svg>
+      </div>
+      <div class="row done"><div class="mk"></div><div class="tm"><b>08:00</b><span>08:30</span></div><div class="bd"><div class="ti">Frühsport</div><div class="pl">Turnhalle · Hr. Muster</div></div></div>
+      <div class="row now"><div class="mk"></div><div class="tm"><b>10:00</b><span>11:30</span></div><div class="bd"><div class="tg">JETZT</div><div class="ti">Gruppentherapie</div><div class="pl">Raum 2 · Fr. Beispiel</div></div></div>
+      <div class="row"><div class="mk"></div><div class="tm"><b>13:30</b><span>14:15</span></div><div class="bd"><div class="ti">Aquafitness</div><div class="pl">Schwimmbad · Fr. Muster</div></div></div>
+      <div class="row"><div class="mk"></div><div class="tm"><b>15:00</b><span>15:45</span></div><div class="bd"><div class="ti">Entspannung</div><div class="pl">Raum 5</div></div></div>
+    </div>
+    <ul class="feat">
+      <li><b>Läuft mit der Uhr.</b> Der aktuelle Termin ist gelb markiert und rückt von selbst weiter, ohne Aktualisieren.</li>
+      <li><b>Neuer Plan? Du bekommst Bescheid.</b> Abends kommt meist der Plan für morgen, dann gibt es eine Benachrichtigung. Ändert sich etwas, steht drin, was: welcher Termin entfällt, neu ist oder verschoben wurde.</li>
+      <li><b>Ausblenden, was nervt.</b> Wiederkehrende Termine wie Vitalzeichen oder Hinweise einfach abhaken.</li>
+      <li><b>Erinnerung, wenn du willst.</b> 5 bis 30 Minuten vor jedem Termin eine Benachrichtigung. Standard: aus.</li>
+      <li><b>Updates kommen von selbst.</b> Erlaubst du der App „Unbekannte Apps installieren“, holt sie neue Versionen selbst. Beim ersten Mal tippst du einmal auf „Installieren“, danach geht es meist ohne.</li>
+      <li><b>Abends schon morgen.</b> Ist der Tag vorbei, zeigt das Widget den nächsten Plan.</li>
+    </ul>
+  </div>
+
+  <div class="section"><div class="wrap">Installieren</div></div>
+  <div class="wrap">
+    <ol class="steps">
+      <li>APK auf dem Handy herunterladen und öffnen.</li>
+      <li>Wenn Android fragt: Installation aus dieser Quelle erlauben. Samsung blockt? <a href="#samsung">Siehe unten</a>.</li>
+      <li>App „Tagesplan“ öffnen und mit deinen Zugangsdaten vom Patientenportal anmelden.</li>
+      <li>Benachrichtigungen erlauben, dann „Widget zum Startbildschirm“ tippen.</li>
+      <li>Optional: „Automatische Updates erlauben“ tippen und den Schalter für Tagesplan einschalten.</li>
+    </ol>
+
+    <div class="samsung" id="samsung">
+      <h3>Samsung: „Installation blockiert“?</h3>
+      <p>Neuere Galaxy-Handys haben die <b>Automatische Sperre</b> (englisch <i>Auto Blocker</i>). Sie blockiert jede App, die nicht aus dem Play Store oder Galaxy Store kommt, auch wenn du „Unbekannte Apps installieren“ erlaubt hast.</p>
+      <ol>
+        <li><b>Einstellungen</b> öffnen.</li>
+        <li><b>Sicherheit und Datenschutz</b> → <b>Automatische Sperre</b>.</li>
+        <li>Schalter <b>aus</b>, dann die APK nochmal öffnen und installieren.</li>
+        <li>Danach die Automatische Sperre <b>wieder einschalten</b>. Die App läuft trotzdem weiter.</li>
+      </ol>
+      <p class="hint">Findest du den Punkt nicht, such in den Einstellungen oben nach „Sperre“ oder „Auto Blocker“. Je nach Modell und One-UI-Version heißen die Menüs etwas anders. Bei Updates der App musst du das wieder kurz ausschalten; automatische Updates blockt die Sperre ebenfalls, dann meldet sich die App mit einem Download-Link.</p>
+    </div>
+  </div>
+
+  <footer>
+    <div class="wrap">
+      <b>Inoffizielle App</b>
+      Privates Hobbyprojekt. Kein offizielles Angebot der Klinik oder des Portalbetreibers, ohne Gewähr.
+      Verbindlich ist immer dein Papierplan. Deine Zugangsdaten bleiben verschlüsselt auf deinem Handy und gehen nur an das Portal selbst.
+      Quellcode und alle Versionen: <a href="https://github.com/ReWuschel/tagesplan-widget" style="color:inherit">GitHub</a>.
+    </div>
+  </footer>
+</body>
+</html>

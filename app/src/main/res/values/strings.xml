@@ -1,0 +1,5 @@
+<resources>
+    <string name="app_name">Tagesplan</string>
+    <string name="widget_desc">Dein Therapieplan für heute</string>
+    <string name="disclaimer">Privates Hobbyprojekt. Kein offizielles Angebot der Klinik oder des Portalbetreibers, ohne Gewähr. Verbindlich ist immer dein Papierplan.</string>
+</resources>
