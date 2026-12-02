@@ -1,0 +1,123 @@
+{
+ "component": "TherapyPlan",
+ "props": {
+  "errors": {},
+  "entries": {
+   "07.01.2030": [
+    {
+     "terminBeschreibung": null,
+     "start": "2030-01-07T07:00:00.000000Z",
+     "behandlerGeschlecht": "W",
+     "startTime": "08:00",
+     "ohneZeit": false,
+     "endDate": "07.01.2030",
+     "ort": "Raum 2",
+     "end": "2030-01-07T07:15:00.000000Z",
+     "id": 1089,
+     "bezeichnung": "Sprechstunde",
+     "mitEndezeit": true,
+     "endTime": "08:15",
+     "startDate": "07.01.2030",
+     "behandlerNachname": "Muster"
+    },
+    {
+     "terminBeschreibung": "Bezugsgruppe",
+     "start": "2030-01-07T08:00:00.000000Z",
+     "behandlerGeschlecht": "W",
+     "startTime": "09:00",
+     "ohneZeit": false,
+     "endDate": "07.01.2030",
+     "ort": "Raum 1",
+     "end": "2030-01-07T09:30:00.000000Z",
+     "id": 1090,
+     "bezeichnung": "Therap. Gruppe",
+     "mitEndezeit": false,
+     "endTime": "10:30",
+     "startDate": "07.01.2030",
+     "behandlerNachname": "Muster"
+    },
+    {
+     "terminBeschreibung": null,
+     "start": "2030-01-07T09:55:00.000000Z",
+     "behandlerGeschlecht": null,
+     "startTime": "10:55",
+     "ohneZeit": false,
+     "endDate": "07.01.2030",
+     "ort": "Stützpunkt",
+     "end": "2030-01-07T10:00:00.000000Z",
+     "id": 1091,
+     "bezeichnung": "Vitalzeichenmessung",
+     "mitEndezeit": false,
+     "endTime": "11:00",
+     "startDate": "07.01.2030",
+     "behandlerNachname": "Pflegekraft"
+    },
+    {
+     "terminBeschreibung": "Vor Ort gibt es keine Umkleidemöglichkeit Bitte erscheinen Sie in Badebekleidung Danke",
+     "start": "2030-01-07T10:15:00.000000Z",
+     "behandlerGeschlecht": "W",
+     "startTime": "11:15",
+     "ohneZeit": false,
+     "endDate": "07.01.2030",
+     "ort": "Bad",
+     "end": "2030-01-07T11:00:00.000000Z",
+     "id": 1092,
+     "bezeichnung": "Aquafitness",
+     "mitEndezeit": false,
+     "endTime": "12:00",
+     "startDate": "07.01.2030",
+     "behandlerNachname": "Muster"
+    },
+    {
+     "terminBeschreibung": null,
+     "start": "2030-01-07T12:00:00.000000Z",
+     "behandlerGeschlecht": "M",
+     "startTime": "13:00",
+     "ohneZeit": false,
+     "endDate": "07.01.2030",
+     "ort": "Vortragsraum",
+     "end": "2030-01-07T13:00:00.000000Z",
+     "id": 1094,
+     "bezeichnung": "Vortrag Ernährung",
+     "mitEndezeit": false,
+     "endTime": "14:00",
+     "startDate": "07.01.2030",
+     "behandlerNachname": "Muster"
+    },
+    {
+     "terminBeschreibung": null,
+     "start": "2030-01-07T13:45:00.000000Z",
+     "behandlerGeschlecht": "M",
+     "startTime": "14:45",
+     "ohneZeit": false,
+     "endDate": "07.01.2030",
+     "ort": "Sporthalle",
+     "end": "2030-01-07T14:30:00.000000Z",
+     "id": 1095,
+     "bezeichnung": "Fitnesstraining",
+     "mitEndezeit": false,
+     "endTime": "15:30",
+     "startDate": "07.01.2030",
+     "behandlerNachname": "Muster"
+    },
+    {
+     "terminBeschreibung": null,
+     "start": "2030-01-07T15:55:00.000000Z",
+     "behandlerGeschlecht": null,
+     "startTime": "16:55",
+     "ohneZeit": false,
+     "endDate": "07.01.2030",
+     "ort": "Stützpunkt",
+     "end": "2030-01-07T15:58:00.000000Z",
+     "id": 1096,
+     "bezeichnung": "Bitte melden Sie sich NUR in der Pflege,",
+     "mitEndezeit": false,
+     "endTime": "16:58",
+     "startDate": "07.01.2030",
+     "behandlerNachname": null
+    }
+   ]
+  },
+  "entriesFreeTherapy": []
+ }
+}

@@ -1,0 +1,54 @@
+<resources>
+    <style name="AppTheme" parent="@android:style/Theme.Material.Light.NoActionBar">
+        <item name="android:fontFamily">@font/nunito</item>
+        <item name="android:colorAccent">#E0B400</item>
+        <item name="android:colorPrimary">#FFCC00</item>
+        <item name="android:statusBarColor">#FFFFFF</item>
+        <item name="android:windowLightStatusBar">true</item>
+        <item name="android:navigationBarColor">#3C3C3C</item>
+        <item name="android:windowBackground">@android:color/white</item>
+    </style>
+
+    <style name="Btn">
+        <item name="android:layout_width">match_parent</item>
+        <item name="android:layout_height">52dp</item>
+        <item name="android:layout_marginTop">10dp</item>
+        <item name="android:background">@drawable/btn_yellow</item>
+        <item name="android:fontFamily">@font/nunito_800</item>
+        <item name="android:textAllCaps">true</item>
+        <item name="android:letterSpacing">0.04</item>
+        <item name="android:textColor">#111827</item>
+        <item name="android:textSize">14sp</item>
+        <item name="android:stateListAnimator">@null</item>
+    </style>
+
+    <style name="Btn.Plain">
+        <item name="android:background">@drawable/btn_plain</item>
+    </style>
+
+    <style name="Section">
+        <item name="android:layout_width">match_parent</item>
+        <item name="android:layout_height">wrap_content</item>
+        <item name="android:background">#E5E7EB</item>
+        <item name="android:fontFamily">@font/nunito_800</item>
+        <item name="android:paddingStart">20dp</item>
+        <item name="android:paddingTop">14dp</item>
+        <item name="android:paddingBottom">14dp</item>
+        <item name="android:textAllCaps">true</item>
+        <item name="android:textColor">#111827</item>
+        <item name="android:textSize">15sp</item>
+        <item name="android:layout_marginTop">24dp</item>
+    </style>
+
+    <style name="Field">
+        <item name="android:layout_width">match_parent</item>
+        <item name="android:layout_height">52dp</item>
+        <item name="android:layout_marginTop">10dp</item>
+        <item name="android:background">@drawable/field</item>
+        <item name="android:paddingStart">14dp</item>
+        <item name="android:paddingEnd">14dp</item>
+        <item name="android:textColor">#111827</item>
+        <item name="android:textColorHint">#9CA3AF</item>
+        <item name="android:textSize">16sp</item>
+    </style>
+</resources>

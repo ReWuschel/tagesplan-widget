@@ -1,0 +1,37 @@
+# Status
+
+Live: https://bekloppt.rewuschel.de (download page) and GitHub releases (APK + version.json, used by the in-app updater).
+Current: v1.5 (2026-12-02).
+
+- Release: bump versionCode/versionName, `./gradlew assembleRelease`, commit, `NOTES="..." site/deploy.sh`
+  (pushes master + tag, creates the GitHub release, uploads the page). Needs the `vps` ssh alias.
+- Signing key: ~/.android/debug.keystore on the build machine (cert SHA-256 575fe685…c9c4). Back it up.
+- Known: APK responses on the page carry Content-Type twice (same value). Harmless.
+
+## v1.1 (2026-11-30)
+- Portal look (Nunito, yellow bands, striped rows, dark footer), no clinic logo or name.
+- Exact alarm at each appointment start/end re-renders the widget; list scrolls to the current row.
+- Cache keeps several days; notification on a new or changed day (not on first load).
+- Hide entry types in the app (Termine ausblenden). Disclaimer in app footer and on the page.
+
+## v1.2 (2026-11-30)
+- Optional reminder 5/10/15/20/30 min before each visible appointment (default off).
+- Update check against version.json on the page, at most every 6 h and on app open.
+- Download page: Samsung Auto Blocker section.
+
+## v1.3 (2026-11-30) bug hunt fixes
+- Logout cancels work and alarms and clears per-account settings; empty plan page clears today;
+  diff ignores hidden types; midnight tick; reminder re-arm on time change; login survives rotation;
+  offline status; EncryptedSharedPreferences built once; refresh runs serialized.
+
+## v1.4 (2026-12-01) plan change notifications
+- Diff on the merged cache (fully cancelled days notify); heads-up channel `plan-change`.
+
+## v1.5 (2026-12-02) security, change details, self-update
+- Background refresh stops when the portal rejects the stored password (BadCredentials): password
+  forgotten, periodic work cancelled, widget asks to log in again. Before, it retried every 30 min.
+- Notifications are VISIBILITY_PRIVATE with a neutral public version (no appointment titles on the lock screen).
+- Change notifications name each appointment: Entfällt / Neu / Verschoben / Geändert (Changes.kt).
+- Self-update from GitHub releases via PackageInstaller (REQUEST_INSTALL_PACKAGES, InstallReceiver).
+  The installer checks the signature; the app also checks package name and versionCode before committing.
+- Release build (not debuggable), same signing key as before. Page fonts self-hosted, real name removed.
