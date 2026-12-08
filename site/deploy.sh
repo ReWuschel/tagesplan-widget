@@ -14,7 +14,7 @@ if [ -n "${PAGE_ONLY:-}" ]; then
   cp ios/Tagesplan.js "$STAGE/Tagesplan.js"
   rsync -a "$STAGE/" vps:bekloppt/www/
   ssh vps 'chmod -R a+rX ~/bekloppt/www'
-  echo "page updated (Android $NAME, iPhone script $(grep -oP 'const VERSION = "\K[^"]+' ios/Tagesplan.js))"
+  echo "page updated (Android $NAME, iPhone script $(grep -m1 -oP 'const VERSION = "\K[0-9.]+' ios/Tagesplan.js))"
   exit 0
 fi
 APK=app/build/outputs/apk/release/app-release.apk
