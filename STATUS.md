@@ -35,3 +35,10 @@ Current: v1.5 (2026-12-02).
 - Self-update from GitHub releases via PackageInstaller (REQUEST_INSTALL_PACKAGES, InstallReceiver).
   The installer checks the signature; the app also checks package name and versionCode before committing.
 - Release build (not debuggable), same signing key as before. Page fonts self-hosted, real name removed.
+
+## iPhone script 1.0 (2026-12-08)
+- `ios/Tagesplan.js` for the Scriptable app; page section "iPhone" with copy button, script also at /Tagesplan.js.
+- Tested only under Node (`ios/test/`, fake portal + one live login). Not yet run on a real iPhone:
+  first tester should confirm login (manual redirects via `onRedirect = () => null`), widget layout, notifications.
+- Self-update reads `ios/version.json` on GitHub master. Release: bump VERSION in both, push master, `PAGE_ONLY=1 site/deploy.sh`.
+

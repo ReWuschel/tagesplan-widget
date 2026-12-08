@@ -66,6 +66,12 @@
   .samsung { margin-top: 22px; border-left: 5px solid var(--yellow); background: var(--row1); padding: 14px 18px 6px; }
   .samsung h3 { margin: 0 0 6px; font-size: 18px; font-weight: 800; }
   .samsung p { margin: 0 0 10px; } .samsung ol { margin: 0 0 10px; padding-left: 22px; } .samsung li { margin: 4px 0; }
+  .ios { margin-top: 22px; }
+  .ios p { margin: 14px 0; }
+  .ios .btns { display: flex; flex-wrap: wrap; gap: 10px; align-items: center; margin: 16px 0 6px; }
+  .ios button.dl { border: 0; cursor: pointer; font-family: inherit; }
+  .ios .ok { font-weight: 800; color: #3f6212; display: none; }
+  .ios .hint { color: var(--muted); font-size: 15px; }
   .samsung .hint { color: var(--muted); font-size: 15px; }
   footer { background: var(--footer); color: #d1d5db; margin-top: 48px; padding: 26px 0 34px; font-size: 15px; }
   footer b { color: #fff; font-size: 16px; display: block; margin-bottom: 4px; }
@@ -80,12 +86,12 @@
   <div class="band">
     <div class="wrap">
       <h1>Dein Therapieplan auf dem Startbildschirm</h1>
-      <p>Widget für Android: zeigt deine Termine von heute, markiert den aktuellen und meldet sich, wenn der neue Plan da ist.</p>
+      <p>Widget für Android und iPhone: zeigt deine Termine von heute, markiert den aktuellen und meldet sich, wenn der neue Plan da ist.</p>
       <a class="dl" href="Tagesplan.apk" download>
         <svg width="18" height="18" viewBox="0 0 24 24" aria-hidden="true"><path fill="currentColor" d="M11 4h2v9.2l3.6-3.6 1.4 1.4-6 6-6-6 1.4-1.4 3.6 3.6zM5 18h14v2H5z"/></svg>
         APK herunterladen
       </a>
-      <div class="meta">Android 8 oder neuer · Version {{VERSION}}</div>
+      <div class="meta">Android 8 oder neuer · Version {{VERSION}} · <a href="#iphone" style="color:inherit;font-weight:800">iPhone? Hier entlang</a></div>
     </div>
   </div>
 
@@ -134,13 +140,48 @@
     </div>
   </div>
 
+  <div class="section" id="iphone"><div class="wrap">iPhone</div></div>
+  <div class="wrap ios">
+    <p>Apple erlaubt Apps nur aus dem App Store. Für das iPhone gibt es den Tagesplan deshalb als Skript für die kostenlose App <b>Scriptable</b>. Scriptable zeigt das Widget an, das Skript holt den Plan.</p>
+    <p class="hint">Neu und noch wenig auf echten iPhones erprobt. Klappt etwas nicht, sag Bescheid.</p>
+    <div class="btns">
+      <button class="dl" id="copy" type="button">Skript kopieren</button>
+      <a href="Tagesplan.js" download>oder als Datei laden</a>
+      <span class="ok" id="copied">Kopiert.</span>
+    </div>
+    <ol class="steps">
+      <li>Die App <b>Scriptable</b> aus dem App Store laden (kostenlos, von Simon B. Støvring).</li>
+      <li>Oben auf „Skript kopieren“ tippen.</li>
+      <li>Scriptable öffnen, oben rechts auf <b>+</b> tippen, ins leere Feld tippen und <b>Einsetzen</b>.</li>
+      <li>Oben auf den Namen „Untitled Script“ tippen und <b>Tagesplan</b> nennen. Dann „Done“.</li>
+      <li>Das Skript in der Liste antippen. Es fragt nach deinen Zugangsdaten vom Patientenportal. Mitteilungen erlauben, wenn iOS fragt.</li>
+      <li>Auf dem Home-Bildschirm lange auf eine freie Stelle drücken, oben links <b>Bearbeiten → Widget hinzufügen</b>, <b>Scriptable</b> wählen, Größe wählen, hinzufügen.</li>
+      <li>Das neue Widget lange drücken → <b>Widget bearbeiten</b> → bei „Script“ <b>Tagesplan</b> wählen.</li>
+    </ol>
+    <p class="hint">Unterschiede zu Android: iOS bestimmt selbst, wann Widgets neu laden, meist alle 15 bis 60 Minuten. Meldungen zu Planänderungen kommen erst, wenn das Widget neu geladen hat. Tippen aufs Widget öffnet das Menü: aktualisieren, Termine ausblenden, Erinnerungen, Abmelden, Updates. Updates installierst du dort selbst mit einem Tipp. Damit auf dem Sperrbildschirm keine Termine zu lesen sind: Einstellungen → Mitteilungen → Vorschauen zeigen → „Wenn entsperrt“.</p>
+  </div>
+
   <footer>
     <div class="wrap">
       <b>Inoffizielle App</b>
       Privates Hobbyprojekt. Kein offizielles Angebot der Klinik oder des Portalbetreibers, ohne Gewähr.
-      Verbindlich ist immer dein Papierplan. Deine Zugangsdaten bleiben verschlüsselt auf deinem Handy und gehen nur an das Portal selbst.
+      Verbindlich ist immer dein Papierplan. Deine Zugangsdaten bleiben verschlüsselt auf deinem Handy (Android: verschlüsselter Speicher, iPhone: Schlüsselbund) und gehen nur an das Portal selbst.
       Quellcode und alle Versionen: <a href="https://github.com/ReWuschel/tagesplan-widget" style="color:inherit">GitHub</a>.
     </div>
   </footer>
+<script>
+  // Load the script up front: Safari only allows clipboard writes directly inside the tap.
+  let code = null
+  fetch("Tagesplan.js").then(r => r.ok ? r.text() : null).then(t => { code = t })
+  document.getElementById("copy").addEventListener("click", async () => {
+    try {
+      if (code) await navigator.clipboard.writeText(code)
+      else await navigator.clipboard.write([new ClipboardItem({ "text/plain": fetch("Tagesplan.js").then(r => r.text()).then(t => new Blob([t], { type: "text/plain" })) })])
+      document.getElementById("copied").style.display = "inline"
+    } catch (e) {
+      location.href = "Tagesplan.js"
+    }
+  })
+</script>
 </body>
 </html>
