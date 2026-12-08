@@ -87,7 +87,7 @@
     <div class="wrap">
       <h1>Dein Therapieplan auf dem Startbildschirm</h1>
       <p>Widget für Android und iPhone: zeigt deine Termine von heute, markiert den aktuellen und meldet sich, wenn der neue Plan da ist.</p>
-      <a class="dl" href="Tagesplan.apk" download>
+      <a class="dl" id="main-dl" href="Tagesplan.apk" download>
         <svg width="18" height="18" viewBox="0 0 24 24" aria-hidden="true"><path fill="currentColor" d="M11 4h2v9.2l3.6-3.6 1.4 1.4-6 6-6-6 1.4-1.4 3.6 3.6zM5 18h14v2H5z"/></svg>
         APK herunterladen
       </a>
@@ -146,17 +146,16 @@
     <p class="hint">Neu und noch wenig auf echten iPhones erprobt. Klappt etwas nicht, sag Bescheid.</p>
     <div class="btns">
       <button class="dl" id="copy" type="button">Skript kopieren</button>
-      <a href="Tagesplan.js" download>oder als Datei laden</a>
       <span class="ok" id="copied">Kopiert.</span>
     </div>
     <ol class="steps">
-      <li>Die App <b>Scriptable</b> aus dem App Store laden (kostenlos, von Simon B. Støvring).</li>
-      <li>Oben auf „Skript kopieren“ tippen.</li>
-      <li>Scriptable öffnen, oben rechts auf <b>+</b> tippen, ins leere Feld tippen und <b>Einsetzen</b>.</li>
-      <li>Oben auf den Namen „Untitled Script“ tippen und <b>Tagesplan</b> nennen. Dann „Done“.</li>
-      <li>Das Skript in der Liste antippen. Es fragt nach deinen Zugangsdaten vom Patientenportal. Mitteilungen erlauben, wenn iOS fragt.</li>
-      <li>Auf dem Home-Bildschirm lange auf eine freie Stelle drücken, oben links <b>Bearbeiten → Widget hinzufügen</b>, <b>Scriptable</b> wählen, Größe wählen, hinzufügen.</li>
-      <li>Das neue Widget lange drücken → <b>Widget bearbeiten</b> → bei „Script“ <b>Tagesplan</b> wählen.</li>
+      <li><span>Die App <b>Scriptable</b> aus dem App Store laden (kostenlos, von Simon B. Støvring).</span></li>
+      <li><span>Oben auf „Skript kopieren“ tippen.</span></li>
+      <li><span>Scriptable öffnen, oben rechts auf <b>+</b> tippen, ins leere Feld tippen und <b>Einsetzen</b>.</span></li>
+      <li><span>Oben auf den Namen „Untitled Script“ tippen und <b>Tagesplan</b> nennen. Dann „Done“.</span></li>
+      <li><span>Das Skript in der Liste antippen. Es fragt nach deinen Zugangsdaten vom Patientenportal. Mitteilungen erlauben, wenn iOS fragt.</span></li>
+      <li><span>Auf dem Home-Bildschirm lange auf eine freie Stelle drücken, oben links <b>Bearbeiten → Widget hinzufügen</b>, <b>Scriptable</b> wählen, Größe wählen, hinzufügen.</span></li>
+      <li><span>Das neue Widget lange drücken → <b>Widget bearbeiten</b> → bei „Script“ <b>Tagesplan</b> wählen.</span></li>
     </ol>
     <p class="hint">Unterschiede zu Android: iOS bestimmt selbst, wann Widgets neu laden, meist alle 15 bis 60 Minuten. Meldungen zu Planänderungen kommen erst, wenn das Widget neu geladen hat. Tippen aufs Widget öffnet das Menü: aktualisieren, Termine ausblenden, Erinnerungen, Abmelden, Updates. Updates installierst du dort selbst mit einem Tipp. Damit auf dem Sperrbildschirm keine Termine zu lesen sind: Einstellungen → Mitteilungen → Vorschauen zeigen → „Wenn entsperrt“.</p>
   </div>
@@ -170,6 +169,14 @@
     </div>
   </footer>
 <script>
+  // On an iPhone or iPad the APK is useless: point the main button at the iPhone section.
+  if (/iPhone|iPad|iPod/.test(navigator.userAgent) || (navigator.platform === "MacIntel" && navigator.maxTouchPoints > 1)) {
+    const b = document.getElementById("main-dl")
+    b.removeAttribute("download")
+    b.href = "#iphone"
+    b.lastChild.textContent = " Anleitung für iPhone"
+    b.querySelector("svg").style.display = "none"
+  }
   // Load the script up front: Safari only allows clipboard writes directly inside the tap.
   let code = null
   fetch("Tagesplan.js").then(r => r.ok ? r.text() : null).then(t => { code = t })

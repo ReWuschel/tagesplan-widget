@@ -269,3 +269,62 @@ test("redirects to another host are not followed", async () => {
   assert.ok(!hosts.includes("example.org"))
   assert.match(readState(dir).error, /Weiterleitung/)
 })
+
+test("round 2: no-end entry keeps its day during the start minute; later day marks first timed row", async () => {
+  const lib = await run(makeEnv({ now: "2030-01-07T14:00:30", dir: tmp() }), { lib: true })
+  assert.equal(lib.pickDay([e("14:00", "", "A"), e("09:00", "10:00", "B", "", "2030-01-08")]), "2030-01-07")
+  const late = await run(makeEnv({ now: "2030-01-07T20:00:00", dir: tmp() }), { lib: true })
+  const v = late.dayView({ plan: [e("", "", "Hinweis", "", "2030-01-08"), e("09:00", "10:00", "B", "", "2030-01-08")], hidden: [] })
+  assert.deepEqual(v.states, ["later", "next"])
+})
+
+test("round 2: login as another user after a rejected password drops the old cache", async () => {
+  const dir = tmp()
+  seed(dir, { plan: [e("13:00", "14:00", "Alt")], at: new Date("2030-01-07T08:00:00").getTime(), hidden: ["X"], types: { Alt: { "2030-01-07": 1 } } })
+  const portal = fakePortal({ user: "neu@b.de", plan: () => [entry("15:00", "16:00", "Neu")] })
+  const env = makeEnv({ now: NOW, dir, fetchImpl: portal.fetchImpl, runsInApp: true, keychain: { "tagesplan.user": "alt@b.de" },
+    alerts: [{ pick: 0, fields: ["neu@b.de", "pw"] }, 0, -1] })
+  await run(env)
+  const st = readState(dir)
+  assert.deepEqual(st.plan.map(x => x.title), ["Neu"])
+  assert.deepEqual(st.hidden, [])
+  assert.equal(env.notes.delivered.length, 0)
+})
+
+test("round 2: refused notifications do not break the widget run", async () => {
+  const dir = tmp()
+  seed(dir, { plan: [e("13:00", "14:00", "A")], at: new Date("2030-01-07T08:00:00").getTime(), remind: 10 })
+  const portal = fakePortal({ plan: () => [entry("15:00", "16:00", "B")] })
+  const env = makeEnv({ now: NOW, dir, fetchImpl: portal.fetchImpl, keychain: creds })
+  env.globals.Notification.prototype.schedule = async () => { throw new Error("not allowed") }
+  env.globals.Notification.allPending = async () => { throw new Error("not allowed") }
+  await run(env)
+  assert.ok(env.out.widget)
+  assert.equal(readState(dir).error, null)
+})
+
+test("round 2: relative redirect from the sign-on host stays on that host", async () => {
+  const lib = await run(makeEnv({ now: NOW, dir: tmp() }), { lib: true })
+  const from = "https://auth.dbkg.de/sso/attach?x=1"
+  assert.equal(lib.absolute("/login?a=b", from), "https://auth.dbkg.de/login?a=b")
+  assert.equal(lib.absolute("next", from), "https://auth.dbkg.de/sso/next")
+  assert.equal(lib.absolute("?y=2", from), "https://auth.dbkg.de/sso/attach?y=2")
+  assert.equal(lib.absolute("https://meinbereich.dbkg.de/", from), "https://meinbereich.dbkg.de/")
+  assert.equal(lib.absolute("//meinbereich.dbkg.de/x", from), "https://meinbereich.dbkg.de/x")
+  assert.equal(lib.absolute("/", "https://auth.dbkg.de?command=attach"), "https://auth.dbkg.de/")
+})
+
+test("round 2: if stopping redirects fails on the phone, login falls back to system redirects and remembers it", async () => {
+  const dir = tmp()
+  const portal = fakePortal({ plan: () => [entry("13:00", "14:00", "B")] })
+  await run(makeEnv({ now: NOW, dir, fetchImpl: portal.fetchImpl, keychain: creds, redirectStopThrows: "bare" }))
+  const st = readState(dir)
+  assert.equal(st.error, null)
+  assert.equal(st.redirects, "system")
+  // Error that still carries the 30x response: manual mode keeps working.
+  const dir2 = tmp()
+  await run(makeEnv({ now: NOW, dir: dir2, fetchImpl: portal.fetchImpl, keychain: creds, redirectStopThrows: true }))
+  assert.equal(readState(dir2).redirects, "manual")
+  assert.equal(readState(dir2).error, null)
+  assert.deepEqual(st.plan.map(x => x.title), ["B"])
+})

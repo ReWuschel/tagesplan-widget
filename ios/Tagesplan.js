@@ -88,9 +88,18 @@ class Offline extends Error {}
  * Inertia version in data-page. Login is POST / with JSON {username, password}. With the
  * X-Inertia header, pages answer with JSON page objects. Cookies and redirects are handled
  * here by hand, so the session cookie that a redirect sets is never lost.
+ *
+ * If the manual mode fails on this iPhone (Scriptable's onRedirect behaves differently than
+ * expected), login falls back once to system redirects with iOS's own cookie store.
+ * The mode that worked is remembered in state.json.
  */
 class Portal {
-  constructor() { this.jar = {}; this.version = "" }
+  constructor({ manual = true, budget = 60 } = {}) {
+    this.jar = {}
+    this.version = ""
+    this.manual = manual
+    this.deadline = Date.now() + budget * 1000
+  }
 
   xsrf() {
     const v = this.jar["XSRF-TOKEN"]
@@ -105,8 +114,9 @@ class Portal {
 
   headers(inertia) {
     const h = { "User-Agent": UA }
+    // With system redirects, iOS sends its stored cookies itself; a manual header could clash.
     const cookie = Object.entries(this.jar).map(([k, v]) => `${k}=${v}`).join("; ")
-    if (cookie) h["Cookie"] = cookie
+    if (cookie && this.manual) h["Cookie"] = cookie
     if (inertia) {
       Object.assign(h, {
         "Accept": "text/html, application/xhtml+xml",
@@ -123,9 +133,11 @@ class Portal {
   async call(path, { method = "GET", json = null, inertia = true } = {}) {
     let url = path.startsWith("http") ? path : BASE + path
     for (let hop = 0; hop < 6; hop++) {
+      const left = (this.deadline - Date.now()) / 1000
+      if (left < 2) throw new Offline("Zeitlimit")
       const req = new Request(url)
       req.method = method
-      req.timeoutInterval = 20
+      req.timeoutInterval = Math.min(15, left)
       // Scriptable may hand out a copy of req.headers, so build the object first, assign once.
       const h = this.headers(inertia)
       if (json) {
@@ -133,19 +145,21 @@ class Portal {
         req.body = JSON.stringify(json)
       }
       req.headers = h
-      req.onRedirect = () => null
+      if (this.manual) req.onRedirect = () => null
       let text
       try {
         text = await req.loadString()
       } catch (e) {
-        throw new Offline(String(e && e.message || e))
+        // A stopped redirect might surface as an error that still carries the 30x response.
+        if (!(req.response && req.response.statusCode)) throw new Offline(String(e && e.message || e))
+        text = ""
       }
       const resp = req.response || {}
       this.keep(resp)
       const status = resp.statusCode || 0
       const loc = header(resp.headers, "Location")
       if ([301, 302, 303, 307, 308].includes(status) && loc) {
-        url = loc.startsWith("http") ? loc : BASE + (loc.startsWith("/") ? "" : "/") + loc
+        url = absolute(loc, url)
         // Only https hosts of the portal operator (the portal bounces through its sign-on host
         // auth.dbkg.de on the first visit). Cookies and the password go nowhere else.
         if (!/^https:\/\/([a-z0-9-]+\.)*dbkg\.de([\/?#]|$)/i.test(url)) throw new LoginError("Unerwartete Weiterleitung")
@@ -158,6 +172,16 @@ class Portal {
   }
 
   async login(user, pass) {
+    try {
+      await this.loginOnce(user, pass)
+    } catch (e) {
+      if (!(e instanceof Offline) || !this.manual || e.message === "Zeitlimit") throw e
+      this.manual = false
+      await this.loginOnce(user, pass)
+    }
+  }
+
+  async loginOnce(user, pass) {
     this.jar = {}
     const home = await this.call("/", { inertia: false })
     const m = /data-page="app" type="application\/json">([\s\S]*?)<\/script>/.exec(home.text || "")
@@ -182,6 +206,16 @@ class Portal {
     if (page.component === "Auth/Login") throw new LoginError("Sitzung abgelaufen")
     return page
   }
+}
+
+/** Location header against the URL that sent it (the sign-on host may redirect relatively). */
+function absolute(loc, from) {
+  if (/^https?:\/\//i.test(loc)) return loc
+  const origin = /^(https?:\/\/[^\/?#]+)/i.exec(from)[1]
+  if (loc.startsWith("//")) return from.split(":")[0] + ":" + loc
+  if (loc.startsWith("/")) return origin + loc
+  if (loc.startsWith("?")) return from.split("?")[0] + loc
+  return from.replace(/[?#].*$/, "").replace(/[^\/]*$/, "") + loc
 }
 
 function header(headers, name) {
@@ -337,7 +371,8 @@ function changeMessage(ch, entries, hidden, label) {
 /** Today while something is left; afterwards the next day with a plan. */
 function pickDay(entries) {
   const t = today(), now = nowTime()
-  const left = entries.some(e => e.date === t && (e.end || e.start) > now)
+  // Same rule as "done" in dayView: an entry without an end is open during its start minute.
+  const left = entries.some(e => e.date === t && (e.end ? e.end > now : e.start >= now))
   const later = entries.filter(e => e.date > t).map(e => e.date).sort()[0]
   return left || !later ? t : later
 }
@@ -355,8 +390,10 @@ function dayView(state) {
   const done = e => !timeless(e) && (e.end || e.start) <= now && !(!e.end && e.start === now)
   const anyRunning = rows.some(running)
   const firstOpen = rows.findIndex(e => !timeless(e) && !done(e))
+  // Entries without a time sort first; on a later day the first timed entry is "next".
+  const firstTimed = Math.max(0, rows.findIndex(e => !timeless(e)))
   const states = rows.map((e, i) => {
-    if (day > t) return i === 0 ? "next" : "later"
+    if (day > t) return i === firstTimed ? "next" : "later"
     if (day < t) return "done"
     if (timeless(e)) return "later"
     if (running(e)) return "now"
@@ -412,7 +449,7 @@ function forgetPassword() { if (Keychain.contains(KEY_PASS)) Keychain.remove(KEY
  * Logs in fresh, loads the plan, merges it into the cache and posts a notification when a
  * day is new or changed. Errors land in state.error; bad credentials also drop the password.
  */
-async function refresh(state, { notify = true, throwBad = false } = {}) {
+async function refresh(state, { notify = true, throwBad = false, budget = 60 } = {}) {
   const c = creds()
   if (!c) return state
   const day = today()
@@ -421,7 +458,7 @@ async function refresh(state, { notify = true, throwBad = false } = {}) {
   state.tryAt = Date.now()
   saveState(state)
   try {
-    const portal = new Portal()
+    const portal = new Portal({ manual: state.redirects !== "system", budget })
     await portal.login(c.user, c.pass)
     const page = await portal.planPage()
     const fresh = parsePlan(page)
@@ -431,13 +468,17 @@ async function refresh(state, { notify = true, throwBad = false } = {}) {
     pruneTypes(state, day)
     const old = state.plan
     state.plan = merged
+    state.redirects = portal.manual ? "manual" : "system"
     state.at = Date.now()
     state.error = null
     if (notify && !firstLoad) {
       const hidden = new Set(state.hidden)
       const msg = changeMessage(diff(old, merged, day, hidden), merged, hidden, d => `${relative(d)}, ${shortDay(d)}`)
       // Same change, same identifier: if two widget processes both notice it, iOS shows it once.
-      if (msg) await post(msg.title, msg.body, "tagesplan-change", "tagesplan-change-" + hash(msg.title + msg.body))
+      // A failed notification (permission off) must not turn a good fetch into an error.
+      if (msg) {
+        try { await post(msg.title, msg.body, "tagesplan-change", "tagesplan-change-" + hash(msg.title + msg.body)) } catch (e) {}
+      }
     }
   } catch (e) {
     if (e instanceof BadCredentials) {
@@ -485,6 +526,11 @@ async function post(title, body, thread, id) {
 
 /** One pending notification per visible appointment ahead, N minutes before its start. */
 async function scheduleReminders(state) {
+  // Notifications off or refused: reminders are a bonus, never a reason to fail.
+  try { await armReminders(state) } catch (e) {}
+}
+
+async function armReminders(state) {
   const pending = await Notification.allPending()
   const ours = pending.map(n => n.identifier).filter(id => id && id.startsWith(REMIND_PREFIX))
   if (ours.length) await Notification.removePending(ours)
@@ -500,7 +546,7 @@ async function scheduleReminders(state) {
     .slice(0, 40) // iOS keeps at most 64 pending notifications per app
   for (const { e, when } of ahead) {
     const n = new Notification()
-    n.identifier = `${REMIND_PREFIX}${e.date} ${e.start} ${e.title}`
+    n.identifier = `${REMIND_PREFIX}${e.date} ${e.start} ${hash(sig(e))}`
     n.threadIdentifier = "tagesplan-remind"
     n.title = `In ${min} Min: ${e.title}`
     n.body = span(e) + [e.place, e.note].filter(Boolean).map(s => " · " + s).join("")
@@ -527,7 +573,7 @@ async function checkUpdate(state, force) {
   if (!force && u.checkedAt && Date.now() - u.checkedAt < UPDATE_EVERY_H * 3600000) return
   try {
     const req = new Request(UPDATE_BASE + "version.json")
-    req.timeoutInterval = 10
+    req.timeoutInterval = 5
     const v = await req.loadJSON()
     state.update = { checkedAt: Date.now(), version: String(v.version || ""), notes: String(v.notes || "") }
   } catch (e) {
@@ -549,8 +595,14 @@ async function installUpdate(state) {
     throw new Error("Die heruntergeladene Datei sieht nicht wie ein Tagesplan-Update aus.")
   }
   const path = module.filename
-  const fm = path.includes("/Mobile Documents/") ? FileManager.iCloud() : FileManager.local()
-  try { fm.writeString(path.replace(/\.js$/, "") + ".bak.js", fm.readString(path)) } catch (e) {}
+  let icloud = false
+  try { icloud = FileManager.iCloud().isFileStoredIniCloud(path) } catch (e) {}
+  const fm = icloud ? FileManager.iCloud() : FileManager.local()
+  try {
+    if (icloud) await fm.downloadFileFromiCloud(path)
+    const old = fm.readString(path)
+    if (old) fm.writeString(path.replace(/\.js$/, "") + ".bak.js", old)
+  } catch (e) {}
   fm.writeString(path, code)
   return m[1]
 }
@@ -615,12 +667,12 @@ function headerBand(w, state, view, compact) {
     text(left, relative(view.day).toUpperCase(), 10, "heavy", C.brown)
     text(left, longDay(view.day), 17, "heavy")
   }
-  top.addSpacer()
+  top.addSpacer(null)
   const st = statusLine(state, view)
   if (st) {
     const line = h.addStack()
     text(line, st, 10, "medium", C.brown).minimumScaleFactor = 0.7
-    line.addSpacer()
+    line.addSpacer(null)
   }
 }
 
@@ -648,7 +700,7 @@ function row(w, e, st, i, height) {
   top.layoutHorizontally()
   top.centerAlignContent()
   text(top, e.title, 13, "bold", C.ink, op).minimumScaleFactor = 0.85
-  top.addSpacer()
+  top.addSpacer(null)
   if (marked) text(top, st === "now" ? "JETZT" : "ALS NÄCHSTES", 9, "heavy", C.tag)
   const sub = [e.place, e.note].filter(Boolean).join(" · ")
   if (sub) text(body, sub, 10.5, "regular", C.sub, op)
@@ -658,9 +710,9 @@ function row(w, e, st, i, height) {
 function emptyBox(w, s) {
   const b = w.addStack()
   b.layoutHorizontally()
-  b.addSpacer()
+  b.addSpacer(null)
   text(b, s, 13, "medium", C.sub)
-  b.addSpacer()
+  b.addSpacer(null)
 }
 
 function smallWidget(w, state, view) {
@@ -671,9 +723,9 @@ function smallWidget(w, state, view) {
   body.layoutVertically()
   body.setPadding(8, 12, 8, 12)
   if (i < 0) {
-    body.addSpacer()
-    text(body, view.rows.length ? "Für heute fertig" : emptyText(state), 13, "bold", C.sub)
-    body.addSpacer()
+    body.addSpacer(null)
+    text(body, creds() && view.rows.length ? "Für heute fertig" : emptyText(state), 13, "bold", C.sub)
+    body.addSpacer(null)
     return
   }
   const e = view.rows[i]
@@ -683,7 +735,7 @@ function smallWidget(w, state, view) {
   t.lineLimit = 2
   t.minimumScaleFactor = 0.8
   if (e.place) text(body, e.place, 11, "regular", C.sub)
-  body.addSpacer()
+  body.addSpacer(null)
   const rest = view.rows.length - i - 1
   if (rest > 0) text(body, rest === 1 ? "+1 weiterer Termin" : `+${rest} weitere Termine`, 10, "medium", C.sub)
 }
@@ -696,25 +748,25 @@ function widgetHeight(family) {
   const sh = Math.max(Device.screenSize().height, Device.screenSize().width)
   const [h, large] = sh <= 667 ? [148, 324] : sh <= 812 ? [155, 345] : sh <= 852 ? [158, 354]
     : sh <= 874 ? [162, 364] : [170, 382]
-  return family === "large" || family === "extraLarge" ? large : h
+  return family === "large" || family === "extraLarge" || family === "extraLargePortrait" ? large : h
 }
 
 function listWidget(w, state, view, family) {
-  const large = family === "large" || family === "extraLarge"
+  const large = family === "large" || family === "extraLarge" || family === "extraLargePortrait"
   const rowHeight = large ? 36 : 34
   // Header, then rows; keep 16 pt for the "+N weitere" line.
   const max = Math.max(1, Math.floor((widgetHeight(family) - (large ? 64 : 46) - 16) / rowHeight))
   w.setPadding(0, 0, 0, 0)
   headerBand(w, state, view, large ? false : "medium")
   if (!view.rows.length) {
-    w.addSpacer()
+    w.addSpacer(null)
     emptyBox(w, emptyText(state))
-    w.addSpacer()
+    w.addSpacer(null)
     return
   }
   const { start, end } = rowWindow(view, max)
   for (let i = start; i < end; i++) row(w, view.rows[i], view.states[i], i, rowHeight)
-  w.addSpacer()
+  w.addSpacer(null)
   const more = view.rows.length - end
   if (more > 0) {
     const f = w.addStack()
@@ -727,7 +779,7 @@ function lockWidget(w, state, view, family) {
   const i = view.states.findIndex(s => s === "now" || s === "next")
   const e = i >= 0 ? view.rows[i] : null
   if (family === "accessoryInline") {
-    w.addText(e ? `${e.start} ${e.title}` : "Tagesplan: nichts mehr")
+    w.addText(e ? [e.start, e.title].filter(Boolean).join(" ") : !creds() || !view.rows.length ? "Tagesplan: " + emptyText(state) : "Tagesplan: für heute fertig")
     return
   }
   if (family === "accessoryCircular") {
@@ -736,7 +788,7 @@ function lockWidget(w, state, view, family) {
   }
   if (!e) {
     w.addText("Tagesplan").font = Font.boldRoundedSystemFont(13)
-    w.addText(view.rows.length ? "Für heute fertig" : emptyText(state)).font = Font.regularRoundedSystemFont(12)
+    w.addText(creds() && view.rows.length ? "Für heute fertig" : emptyText(state)).font = Font.regularRoundedSystemFont(12)
     return
   }
   w.addText((view.states[i] === "now" ? "Jetzt " : "") + (span(e) || "ohne Zeit")).font = Font.heavyRoundedSystemFont(13)
@@ -782,11 +834,12 @@ async function info(title, message) {
 }
 
 async function loginFlow(state) {
-  const old = creds()
+  // The user may stay in the Keychain after the portal rejected the password.
+  const prev = Keychain.contains(KEY_USER) ? Keychain.get(KEY_USER) : ""
   const a = new Alert()
   a.title = "Tagesplan anmelden"
   a.message = "Zugangsdaten vom Patientenportal „Mein Bereich“. Sie bleiben im Schlüsselbund auf diesem iPhone und gehen nur an das Portal."
-  a.addTextField("E-Mail oder Benutzername", (old && old.user) || (Keychain.contains(KEY_USER) ? Keychain.get(KEY_USER) : ""))
+  a.addTextField("E-Mail oder Benutzername", prev)
   a.addSecureTextField("Passwort", "")
   a.addAction("Anmelden")
   a.addCancelAction("Abbrechen")
@@ -794,13 +847,15 @@ async function loginFlow(state) {
   const user = a.textFieldValue(0).trim(), pass = a.textFieldValue(1)
   if (!user || !pass) { await info("Anmeldung", "Bitte beides ausfüllen."); return false }
   try {
-    const p = new Portal()
+    const p = new Portal({ manual: state.redirects !== "system" })
     await p.login(user, pass)
+    state.redirects = p.manual ? "manual" : "system"
   } catch (e) {
     await info("Anmeldung fehlgeschlagen", e instanceof Offline ? "Keine Verbindung zum Portal." : e.message)
     return false
   }
-  if (old && old.user !== user) Object.assign(state, { plan: [], at: 0, hidden: [], types: {} })
+  // Another account: drop the cached plan and settings of the previous one.
+  if (prev && prev.toLowerCase() !== user.toLowerCase()) Object.assign(state, { plan: [], at: 0, tryAt: 0, hidden: [], types: {} })
   Keychain.set(KEY_USER, user)
   Keychain.set(KEY_PASS, pass)
   state.error = null
@@ -908,8 +963,10 @@ async function appMenu() {
 async function widgetRun() {
   let state = loadState()
   const last = Math.max(state.at || 0, state.tryAt || 0)
-  if (creds() && Date.now() - last > FETCH_EVERY_MIN * 60000) state = await refresh(state)
-  await checkUpdate(state, false)
+  const t0 = Date.now()
+  // iOS gives a widget run limited time; keep the whole login and fetch well inside it.
+  if (creds() && Date.now() - last > FETCH_EVERY_MIN * 60000) state = await refresh(state, { budget: 20 })
+  if (Date.now() - t0 < 10000) await checkUpdate(state, false)
   Script.setWidget(buildWidget(state, config.widgetFamily))
 }
 
@@ -922,4 +979,4 @@ async function main() {
 
 // The test harness sets __TAGESPLAN_LIB__ to load the functions without running them.
 if (typeof __TAGESPLAN_LIB__ === "undefined") await main()
-else module.exports = { Portal, parsePlan, merge, diff, changeMessage, dayView, pickDay, buildWidget, refresh, loadState, saveState, rowWindow, newer, BadCredentials }
+else module.exports = { Portal, parsePlan, merge, diff, changeMessage, dayView, pickDay, buildWidget, refresh, loadState, saveState, rowWindow, absolute, newer, BadCredentials }

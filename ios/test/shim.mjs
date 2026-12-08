@@ -28,22 +28,31 @@ export function liveFetch() {
   }
 }
 
-export function makeEnv({ now, fetchImpl, dir, family = "medium", runsInApp = false, alerts = [], keychain = {}, log = [], screenHeight = 932 }) {
+export function makeEnv({ now, fetchImpl, dir, family = "medium", runsInApp = false, alerts = [], keychain = {}, log = [], screenHeight = 932, redirectStopThrows = false }) {
   const notes = { delivered: [], pending: [] }
   const requests = []
+  // iOS's own cookie store: used when the script sets no Cookie header (system redirect mode).
+  const systemJar = {}
 
   class Request {
     constructor(url) { this.url = url; this.method = "GET"; this.headers = {}; this.body = null; this.onRedirect = undefined }
     async loadString() {
       let url = this.url, method = this.method, body = this.body
       for (;;) {
-        requests.push({ url, method, headers: { ...this.headers }, body })
-        const r = await fetchImpl(url, { method, headers: this.headers, body })
+        const headers = { ...this.headers }
+        if (!headers.Cookie && Object.keys(systemJar).length) headers.Cookie = Object.entries(systemJar).map(([k, v]) => `${k}=${v}`).join("; ")
+        requests.push({ url, method, headers, body })
+        const r = await fetchImpl(url, { method, headers, body })
         this.response = {
           statusCode: r.status, headers: r.headers, url,
           cookies: (r.setCookies || []).map(c => { const [nv] = c.split(";"); const i = nv.indexOf("="); return { name: nv.slice(0, i).trim(), value: nv.slice(i + 1).trim() } }),
         }
+        for (const c of this.response.cookies) systemJar[c.name] = c.value
         const loc = r.headers && (r.headers.location || r.headers.Location)
+        if (r.status >= 300 && r.status < 400 && loc && this.onRedirect && redirectStopThrows) {
+          if (redirectStopThrows === "bare") this.response = undefined
+          throw new Error("redirect cancelled")
+        }
         if (r.status >= 300 && r.status < 400 && loc && this.onRedirect === undefined) {
           url = new URL(loc, url).toString(); method = "GET"; body = null; continue
         }
@@ -64,6 +73,7 @@ export function makeEnv({ now, fetchImpl, dir, family = "medium", runsInApp = fa
     joinPath: (a, b) => path.join(a, b), fileExists: p => fs.existsSync(p),
     createDirectory: p => fs.mkdirSync(p, { recursive: true }),
     readString: p => fs.readFileSync(p, "utf8"), writeString: (p, s) => fs.writeFileSync(p, s),
+    isFileStoredIniCloud: () => false, downloadFileFromiCloud: async () => {},
   }
   const FileManager = { local: () => fmObj, iCloud: () => fmObj }
 
