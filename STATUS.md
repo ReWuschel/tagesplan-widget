@@ -1,11 +1,13 @@
 # Status
 
 Live: https://bekloppt.rewuschel.de (download page) and GitHub releases (APK + version.json, used by the in-app updater).
-Current: v1.5 (2026-12-02).
+Current: v1.6 (2026-12-14).
 
 - Release: bump versionCode/versionName, `./gradlew assembleRelease`, commit, `NOTES="..." site/deploy.sh`
   (pushes master + tag, creates the GitHub release, uploads the page). Needs the `vps` ssh alias.
 - Signing key: ~/.android/debug.keystore on the build machine (cert SHA-256 575fe685…c9c4). Back it up.
+  Release signing is pinned to that path in app/build.gradle.kts: newer SDK tools made a second, wrong
+  debug key in ~/.config/.android (2026-12-14). Check the cert with apksigner before each release.
 - Known: APK responses on the page carry Content-Type twice (same value). Harmless.
 
 ## v1.1 (2026-11-30)
@@ -46,3 +48,11 @@ Current: v1.5 (2026-12-02).
   first tester should confirm login (manual redirects via `onRedirect = () => null`), widget layout, notifications.
 - Self-update reads `ios/version.json` on GitHub master. Release: bump VERSION in both, push master, `PAGE_ONLY=1 site/deploy.sh`.
 
+
+## v1.6 (2026-12-14) journal ("Für dich", Android only)
+- Daily check-in (0..10 scales, day note, fill in past days), notes for appointment types (on plan rows and
+  in reminders), history curves with per-day view, plan archive from this version on, crisis plan with
+  call buttons and launcher shortcut, optional app lock with the device credential.
+- Encrypted on the device only (Vault.kt, Keystore AES-GCM). No backup or export yet.
+- Next slices: goals with rating curve, session reflection, homework, weekly summary, thought record,
+  skills, wins list, aftercare mode, correlations; export/backup; iPhone parts.
