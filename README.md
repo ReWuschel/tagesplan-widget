@@ -13,6 +13,25 @@ Android home screen widget that shows today's therapy plan from the
   "install unknown apps" allowed for Tagesplan, the app downloads the APK and hands it to the
   system installer: one tap the first time, silent afterwards on Android 12+.
 
+## Journal ("Für dich")
+
+Works with or without portal login. Android only for now.
+
+- Daily check-in: chosen 0..10 scales (Stimmung, Anspannung, Schlaf, Antrieb, Angst) and a note.
+  Any past day can be filled in later; the entry keeps the day it is about and when it was saved.
+- Notes for coming appointments: tied to an appointment title from the plan (or general).
+  Open notes show on the plan rows in the app and in the reminder notification; tap a row to
+  write one. Notes get marked as discussed.
+- History: one curve per scale (14/30/90 days/all), tap a point to open that day: check-in,
+  notes, and that day's plan from the archive.
+- Plan archive: every refresh folds the plan cache into the archive, so past days stay
+  (the cache only keeps today and later). Days before the first refresh with this version are not there.
+- Crisis plan: safety-plan sections, call buttons for numbers found in the text, fixed emergency
+  numbers. Never behind the app lock. App icon long press opens it (static shortcut).
+- Storage: `files/journal.bin` and `files/archive.bin`, AES-256-GCM with a key in the Android
+  Keystore (`Vault.kt`). No backup (`allowBackup=false`): uninstalling deletes it.
+- Optional app lock: journal screens ask for the device credential after 2 min in the background.
+
 ## iPhone (ios/)
 
 `ios/Tagesplan.js` is the same widget as a script for the free Scriptable app (Apple allows

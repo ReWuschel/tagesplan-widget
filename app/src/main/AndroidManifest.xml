@@ -23,7 +23,16 @@
                 <action android:name="android.intent.action.MAIN" />
                 <category android:name="android.intent.category.LAUNCHER" />
             </intent-filter>
+            <!-- Long press on the app icon: crisis plan and check-in. -->
+            <meta-data
+                android:name="android.app.shortcuts"
+                android:resource="@xml/shortcuts" />
         </activity>
+
+        <activity android:name=".CheckInActivity" android:exported="false" android:windowSoftInputMode="adjustResize" />
+        <activity android:name=".NotesActivity" android:exported="false" android:windowSoftInputMode="adjustResize" />
+        <activity android:name=".HistoryActivity" android:exported="false" />
+        <activity android:name=".CrisisActivity" android:exported="false" android:windowSoftInputMode="adjustResize" />
 
         <receiver
             android:name=".PlanWidgetProvider"

@@ -1,0 +1,23 @@
+<?xml version="1.0" encoding="utf-8"?>
+<shortcuts xmlns:android="http://schemas.android.com/apk/res/android">
+    <shortcut
+        android:enabled="true"
+        android:icon="@drawable/ic_launcher"
+        android:shortcutId="crisis"
+        android:shortcutShortLabel="@string/sc_crisis">
+        <intent
+            android:action="android.intent.action.VIEW"
+            android:targetClass="de.rewuschel.tagesplan.CrisisActivity"
+            android:targetPackage="de.rewuschel.tagesplan" />
+    </shortcut>
+    <shortcut
+        android:enabled="true"
+        android:icon="@drawable/ic_launcher"
+        android:shortcutId="checkin"
+        android:shortcutShortLabel="@string/sc_checkin">
+        <intent
+            android:action="android.intent.action.VIEW"
+            android:targetClass="de.rewuschel.tagesplan.CheckInActivity"
+            android:targetPackage="de.rewuschel.tagesplan" />
+    </shortcut>
+</shortcuts>

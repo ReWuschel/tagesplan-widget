@@ -28,6 +28,7 @@ class LoginActivity : Activity() {
 
     private lateinit var form: View
     private lateinit var account: View
+    private lateinit var account2: View
     private lateinit var email: EditText
     private lateinit var password: EditText
     private lateinit var status: TextView
@@ -37,6 +38,7 @@ class LoginActivity : Activity() {
         setContentView(R.layout.activity_login)
         form = findViewById(R.id.form)
         account = findViewById(R.id.account)
+        account2 = findViewById(R.id.account2)
         email = findViewById(R.id.email)
         password = findViewById(R.id.password)
         status = findViewById(R.id.status)
@@ -144,7 +146,10 @@ class LoginActivity : Activity() {
         val creds = Store.creds(this)
         form.visibility = if (creds == null) View.VISIBLE else View.GONE
         account.visibility = if (creds == null) View.GONE else View.VISIBLE
+        account2.visibility = account.visibility
         status.text = Store.error(this) ?: ""
+        val journal = runCatching { Vault.journal(this) }.getOrDefault(Journal())
+        renderCompanion(journal)
         val bandTitle = findViewById<TextView>(R.id.band_title)
         val bandSub = findViewById<TextView>(R.id.band_sub)
         if (creds == null) {
@@ -165,12 +170,69 @@ class LoginActivity : Activity() {
         findViewById<TextView>(R.id.updated).text = if (at > 0) "Stand ${Days.clock(at)} · aktualisiert alle 30 Min." else ""
         findViewById<Button>(R.id.notify).visibility = if (Notify.planAlertsOn(this)) View.GONE else View.VISIBLE
         findViewById<Button>(R.id.autoupdate).visibility = if (Updates.canInstall(this)) View.GONE else View.VISIBLE
-        renderRows(view)
+        renderRows(view, journal)
         renderTypes()
         showUpdate()
     }
 
-    private fun renderRows(view: DayView) {
+    /** Entry points to the journal screens, with a short state line on each. */
+    private fun renderCompanion(j: Journal) {
+        val box = findViewById<LinearLayout>(R.id.companion)
+        box.removeAllViews()
+        val density = resources.displayMetrics.density
+        fun add(text: String, plain: Boolean, onClick: () -> Unit) {
+            val b = Button(this).apply {
+                this.text = text
+                setBackgroundResource(if (plain) R.drawable.btn_plain else R.drawable.btn_yellow)
+                typeface = resources.getFont(R.font.nunito_800); isAllCaps = true; letterSpacing = 0.04f
+                setTextColor(0xFF111827.toInt()); textSize = 14f; stateListAnimator = null
+                setOnClickListener { onClick() }
+            }
+            box.addView(b, LinearLayout.LayoutParams(LinearLayout.LayoutParams.MATCH_PARENT, (52 * density).toInt())
+                .apply { topMargin = (10 * density).toInt() })
+        }
+        val doneToday = j.checkIns.containsKey(Days.today())
+        add(if (doneToday) "Heute eingetragen · ändern" else "Wie geht es dir heute?", doneToday) {
+            startActivity(Intent(this, CheckInActivity::class.java))
+        }
+        val open = j.notes.count { it.done.isEmpty() }
+        add(if (open > 0) "Notizen für Gespräche · $open offen" else "Notizen für Gespräche", true) {
+            startActivity(Intent(this, NotesActivity::class.java))
+        }
+        add("Verlauf", true) { startActivity(Intent(this, HistoryActivity::class.java)) }
+        add("Krisenplan", true) { startActivity(Intent(this, CrisisActivity::class.java)) }
+
+        if (Lock.available(this)) {
+            box.addView(CheckBox(this).apply {
+                text = "Tagebuch mit Displaysperre schützen"
+                textSize = 15f
+                setTextColor(0xFF111827.toInt())
+                buttonTintList = ColorStateList.valueOf(0xFFE0B400.toInt())
+                setPadding(12, 18, 0, 18)
+                isChecked = Lock.enabled(this@LoginActivity)
+                setOnCheckedChangeListener { _, on -> Lock.setEnabled(this@LoginActivity, on) }
+            })
+        }
+        box.addView(TextView(this).apply {
+            text = "Einträge bleiben verschlüsselt nur auf diesem Handy. Keine Cloud, kein Backup: " +
+                "deinstallieren oder Handy verlieren löscht sie."
+            textSize = 13f
+            setTextColor(0xFF6B7280.toInt())
+            setPadding((4 * density).toInt(), (8 * density).toInt(), (4 * density).toInt(), 0)
+        })
+        add("Tagebuch löschen", true) { confirmWipe() }
+    }
+
+    private fun confirmWipe() {
+        android.app.AlertDialog.Builder(this)
+            .setTitle("Tagebuch löschen?")
+            .setMessage("Alle Einschätzungen, Notizen, der Krisenplan und alte Pläne werden endgültig gelöscht.")
+            .setPositiveButton("Endgültig löschen") { _, _ -> Vault.wipe(this); show() }
+            .setNegativeButton("Abbrechen", null)
+            .show()
+    }
+
+    private fun renderRows(view: DayView, journal: Journal) {
         val box = findViewById<LinearLayout>(R.id.rows)
         box.removeAllViews()
         val inf = LayoutInflater.from(this)
@@ -200,11 +262,17 @@ class LoginActivity : Activity() {
             row.findViewById<TextView>(R.id.time).text = e.start.ifEmpty { "–" }
             row.findViewById<TextView>(R.id.time_end).apply { text = e.end; visibility = if (e.end.isEmpty()) View.GONE else View.VISIBLE }
             row.findViewById<TextView>(R.id.what).text = e.title
-            val sub = listOf(e.place, e.note).filter { it.isNotBlank() }.joinToString(" · ")
+            val notes = journal.openNotes(e.title).size
+            val noteText = when (notes) { 0 -> ""; 1 -> "1 Notiz offen"; else -> "$notes Notizen offen" }
+            val sub = listOf(e.place, e.note, noteText).filter { it.isNotBlank() }.joinToString(" · ")
             row.findViewById<TextView>(R.id.where).apply {
                 text = sub; visibility = if (sub.isEmpty()) View.GONE else View.VISIBLE; maxLines = 6
             }
             row.alpha = if (state == RowState.DONE) 0.5f else 1f
+            // Tap a row to write or read notes for this kind of appointment.
+            row.setOnClickListener {
+                startActivity(Intent(this, NotesActivity::class.java).putExtra(NotesActivity.EXTRA_TARGET, e.title))
+            }
             box.addView(row)
         }
     }

@@ -169,6 +169,26 @@
                     style="@style/Btn.Plain"
                     android:text="Aktualisieren" />
             </LinearLayout>
+        </LinearLayout>
+
+        <!-- Journal: works with or without portal login. Filled in code. -->
+        <TextView
+            style="@style/Section"
+            android:text="Für dich" />
+
+        <LinearLayout
+            android:id="@+id/companion"
+            android:layout_width="match_parent"
+            android:layout_height="wrap_content"
+            android:orientation="vertical"
+            android:paddingStart="16dp"
+            android:paddingEnd="16dp" />
+
+        <LinearLayout
+            android:id="@+id/account2"
+            android:layout_width="match_parent"
+            android:layout_height="wrap_content"
+            android:orientation="vertical">
 
             <TextView
                 style="@style/Section"

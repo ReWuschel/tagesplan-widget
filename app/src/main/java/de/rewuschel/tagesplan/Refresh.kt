@@ -38,6 +38,8 @@ object Refresh {
             val merged = Plan.merge(old, fresh, today, todayEmpty = page.optString("component") == "TherapyPlan")
             Store.recordTypes(ctx, fresh)
             Store.savePlan(ctx, Plan.encode(merged))
+            // Keep every fetched day for the history; the plan cache drops past days.
+            runCatching { Vault.archivePlan(ctx, merged, today) }
             // No notification on the very first load after login.
             if (notify && !firstLoad) {
                 val change = Plan.diff(old, merged, today, Store.hidden(ctx))

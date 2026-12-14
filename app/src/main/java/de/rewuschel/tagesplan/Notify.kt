@@ -97,11 +97,18 @@ object Notify {
 
     fun reminder(ctx: Context, e: Entry, minutes: Int) {
         if (!allowed(ctx)) return
+        // Open notes for this kind of appointment: say how many, and open them on tap.
+        val notes = runCatching { Vault.journal(ctx).openNotes(e.title).size }.getOrDefault(0)
+        val target = if (notes > 0) Intent(ctx, NotesActivity::class.java).putExtra(NotesActivity.EXTRA_TARGET, e.title)
+        else Intent(ctx, LoginActivity::class.java)
+        // One request code per appointment: extras do not make PendingIntents distinct,
+        // so a shared code would let the newest reminder retarget older ones.
         val open = PendingIntent.getActivity(
-            ctx, 5, Intent(ctx, LoginActivity::class.java),
+            ctx, Reminders.key(e).hashCode(), target,
             PendingIntent.FLAG_IMMUTABLE or PendingIntent.FLAG_UPDATE_CURRENT,
         )
-        val sub = listOf(e.place, e.note).filter { it.isNotBlank() }.joinToString(" · ")
+        val noteText = when (notes) { 0 -> ""; 1 -> "1 Notiz zum Ansprechen"; else -> "$notes Notizen zum Ansprechen" }
+        val sub = listOf(e.place, e.note, noteText).filter { it.isNotBlank() }.joinToString(" · ")
         val n = android.app.Notification.Builder(ctx, REMIND)
             .setSmallIcon(R.drawable.ic_notify)
             .setColor(0xFFFFCC00.toInt())
