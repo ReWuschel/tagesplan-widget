@@ -15,12 +15,23 @@ android {
         versionName = "1.6"
     }
 
+    signingConfigs {
+        // Same key as the earlier debug-built APKs, so installed copies update in place.
+        // The key is ~/.android/debug.keystore on the build machine: back it up, never commit it.
+        // Pinned by path: newer SDK tools may put a fresh debug key in ~/.config/.android,
+        // and a release signed with that would not install over existing copies.
+        create("release") {
+            storeFile = file(System.getProperty("user.home") + "/.android/debug.keystore")
+            storePassword = "android"
+            keyAlias = "androiddebugkey"
+            keyPassword = "android"
+        }
+    }
+
     buildTypes {
         release {
             isMinifyEnabled = false
-            // Same key as the earlier debug-built APKs, so installed copies update in place.
-            // The key is ~/.android/debug.keystore on the build machine: back it up, never commit it.
-            signingConfig = signingConfigs.getByName("debug")
+            signingConfig = signingConfigs.getByName("release")
         }
     }
     compileOptions {
