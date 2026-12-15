@@ -120,7 +120,7 @@ class PlanWidgetProvider : AppWidgetProvider() {
             v.setViewVisibility(R.id.refresh, if (loggedIn) View.VISIBLE else View.GONE)
 
             val open = PendingIntent.getActivity(
-                ctx, 1, Intent(ctx, LoginActivity::class.java),
+                ctx, 1, LoginActivity.open(ctx, LoginActivity.Tab.PLAN),
                 PendingIntent.FLAG_IMMUTABLE or PendingIntent.FLAG_UPDATE_CURRENT,
             )
             v.setOnClickPendingIntent(R.id.header, open)

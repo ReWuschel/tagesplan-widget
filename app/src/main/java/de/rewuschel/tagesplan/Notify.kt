@@ -78,7 +78,7 @@ object Notify {
         val (title, text, big) = msg
 
         val open = PendingIntent.getActivity(
-            ctx, 2, Intent(ctx, LoginActivity::class.java),
+            ctx, 2, LoginActivity.open(ctx, LoginActivity.Tab.PLAN),
             PendingIntent.FLAG_IMMUTABLE or PendingIntent.FLAG_UPDATE_CURRENT,
         )
         val n = android.app.Notification.Builder(ctx, CHANNEL)
@@ -99,8 +99,8 @@ object Notify {
         if (!allowed(ctx)) return
         // Open notes for this kind of appointment: say how many, and open them on tap.
         val notes = runCatching { Vault.journal(ctx).openNotes(e.title).size }.getOrDefault(0)
-        val target = if (notes > 0) Intent(ctx, NotesActivity::class.java).putExtra(NotesActivity.EXTRA_TARGET, e.title)
-        else Intent(ctx, LoginActivity::class.java)
+        val target = if (notes > 0) LoginActivity.open(ctx, LoginActivity.Tab.NOTES, LoginActivity.EXTRA_TARGET to e.title)
+        else LoginActivity.open(ctx, LoginActivity.Tab.PLAN)
         // One request code per appointment: extras do not make PendingIntents distinct,
         // so a shared code would let the newest reminder retarget older ones.
         val open = PendingIntent.getActivity(

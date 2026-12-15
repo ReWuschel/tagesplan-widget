@@ -111,6 +111,20 @@ object Vault {
         if (next != old) write(ctx, ARCHIVE, Archive.encode(next))
     }
 
+    /** Journal and archive together, for a backup. */
+    fun snapshot(ctx: Context): Backup.Content = synchronized(lock) {
+        Backup.Content(load(ctx, JOURNAL, Journal::decode), load(ctx, ARCHIVE, Archive::decode), System.currentTimeMillis())
+    }
+
+    /** Merge a restored backup into what is on the phone (see Journal.merge). */
+    fun restore(ctx: Context, b: Backup.Content) = synchronized(lock) {
+        // Archive first: if the journal write then fails, a retry is harmless (merge is idempotent).
+        val a = Archive.merge(load(ctx, ARCHIVE, Archive::decode), b.archive)
+        write(ctx, ARCHIVE, Archive.encode(a))
+        val j = Journal.merge(load(ctx, JOURNAL, Journal::decode), b.journal)
+        write(ctx, JOURNAL, j.toJson().toString())
+    }
+
     /** Delete the journal and the plan archive for good. */
     fun wipe(ctx: Context) = synchronized(lock) {
         ctx.applicationContext.filesDir.listFiles()

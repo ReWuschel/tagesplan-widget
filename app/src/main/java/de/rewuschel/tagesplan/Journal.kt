@@ -27,13 +27,41 @@ data class Crisis(
     val reasons: String = "",
 )
 
+/** One self-rating of a goal: how close am I, 0..10. At most one per goal and day. */
+data class Rating(val day: String, val value: Int, val note: String, val savedAt: Long)
+
+/**
+ * A therapy goal. [closed] is the day it was reached or put aside, "" while active.
+ * Renaming keeps the ratings: they belong to the id.
+ */
+data class Goal(
+    val id: String,
+    val title: String,
+    val why: String,
+    val created: String,
+    val closed: String,
+    val ratings: List<Rating>,
+    val savedAt: Long,
+) {
+    fun latest(): Rating? = ratings.maxByOrNull { it.day }
+    fun withRating(r: Rating) = copy(ratings = (ratings.filter { it.day != r.day } + r).sortedBy { it.day })
+    fun withoutRating(day: String) = copy(ratings = ratings.filter { it.day != day })
+    fun series(): List<Pair<String, Int>> = ratings.sortedBy { it.day }.map { it.day to it.value }
+}
+
 /** Everything the user writes. Stored encrypted on the device only (see Vault). */
 data class Journal(
     val checkIns: Map<String, CheckIn> = emptyMap(),
     val notes: List<Note> = emptyList(),
     val crisis: Crisis = Crisis(),
     val scales: List<String> = Journal.DEFAULT_SCALES,
+    val goals: List<Goal> = emptyList(),
 ) {
+    fun withGoal(g: Goal): Journal = copy(goals = goals.map { if (it.id == g.id) g else it } + listOfNotNull(g.takeIf { n -> goals.none { it.id == n.id } }))
+    fun withoutGoal(id: String): Journal = copy(goals = goals.filter { it.id != id })
+    fun goal(id: String): Goal? = goals.firstOrNull { it.id == id }
+    fun isEmpty() = checkIns.isEmpty() && notes.isEmpty() && goals.isEmpty() && crisis == Crisis()
+
     fun withCheckIn(c: CheckIn): Journal =
         copy(checkIns = if (c.isEmpty()) checkIns - c.day else checkIns + (c.day to c))
 
@@ -66,6 +94,17 @@ data class Journal(
             .put("places", crisis.places).put("people", crisis.people).put("pros", crisis.pros)
             .put("reasons", crisis.reasons))
         .put("scales", JSONArray(scales))
+        .put("goals", JSONArray().apply {
+            goals.forEach { g ->
+                put(JSONObject().put("id", g.id).put("title", g.title).put("why", g.why).put("created", g.created)
+                    .put("closed", g.closed).put("savedAt", g.savedAt)
+                    .put("ratings", JSONArray().apply {
+                        g.ratings.forEach { r ->
+                            put(JSONObject().put("day", r.day).put("value", r.value).put("note", r.note).put("savedAt", r.savedAt))
+                        }
+                    }))
+            }
+        })
 
     companion object {
         val SCALES = listOf(
@@ -103,7 +142,45 @@ data class Journal(
                 c.optString("people"), c.optString("pros"), c.optString("reasons"))
             val scales = o.optJSONArray("scales")?.let { a -> (0 until a.length()).map { a.getString(it) } }
                 ?.filter { scale(it) != null } ?: DEFAULT_SCALES
-            return Journal(checkIns, notes, crisis, scales)
+            val goals = mutableListOf<Goal>()
+            o.optJSONArray("goals")?.let { arr ->
+                for (i in 0 until arr.length()) {
+                    val g = arr.getJSONObject(i)
+                    val rs = g.optJSONArray("ratings") ?: JSONArray()
+                    val ratings = (0 until rs.length()).map { k ->
+                        val r = rs.getJSONObject(k)
+                        Rating(r.getString("day"), r.getInt("value").coerceIn(0, 10), r.optString("note"), r.optLong("savedAt"))
+                    }.sortedBy { it.day }
+                    goals += Goal(g.getString("id"), g.optString("title"), g.optString("why"), g.optString("created"),
+                        g.optString("closed"), ratings, g.optLong("savedAt"))
+                }
+            }
+            return Journal(checkIns, notes, crisis, scales, goals)
+        }
+
+        /**
+         * Combine a restored backup with what is on the phone. Per day, note and goal the
+         * newer save wins; goal ratings are combined per day the same way. The crisis plan
+         * and the scale choice on the phone win unless the phone has none.
+         */
+        fun merge(local: Journal, other: Journal): Journal {
+            // Local first: maxBy keeps the first of equal saves, so on a tie the phone wins.
+            val checkIns = (local.checkIns.values + other.checkIns.values)
+                .groupBy { it.day }.mapValues { (_, l) -> l.maxBy { it.savedAt } }
+            val notes = (local.notes + other.notes).groupBy { it.id }.values.map { l -> l.maxBy { it.savedAt } }
+            val goals = (local.goals + other.goals).groupBy { it.id }.values.map { l ->
+                val base = l.maxBy { it.savedAt }
+                val ratings = l.flatMap { it.ratings }.groupBy { it.day }.values.map { rs -> rs.maxBy { it.savedAt } }
+                base.copy(ratings = ratings.sortedBy { it.day })
+            }
+            val order = local.goals.map { it.id }
+            return Journal(
+                checkIns,
+                notes.sortedBy { it.savedAt },
+                if (local.crisis == Crisis()) other.crisis else local.crisis,
+                if (local.isEmpty()) other.scales else local.scales,
+                goals.sortedBy { g -> order.indexOf(g.id).let { if (it < 0) Int.MAX_VALUE else it } },
+            )
         }
 
         fun decode(json: String?): Journal = if (json.isNullOrEmpty()) Journal() else fromJson(JSONObject(json))
@@ -120,6 +197,9 @@ object Archive {
 
     fun encode(a: Map<String, List<Entry>>): String =
         JSONObject().apply { a.toSortedMap().forEach { (d, l) -> put(d, JSONArray(Plan.encode(l))) } }.toString()
+
+    /** Days from a restored backup fill gaps; days on the phone win. */
+    fun merge(local: Map<String, List<Entry>>, other: Map<String, List<Entry>>) = other + local
 
     fun decode(json: String?): Map<String, List<Entry>> {
         if (json.isNullOrEmpty()) return emptyMap()

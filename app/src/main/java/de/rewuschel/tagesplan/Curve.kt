@@ -19,6 +19,9 @@ class Curve(ctx: Context) : View(ctx) {
     var points: List<Pair<String, Int>> = emptyList()
     var selected: String? = null
     var onPick: (String) -> Unit = {}
+    var heightDp = 130
+    /** Connect every point (sparse ratings) instead of only consecutive days (daily check-ins). */
+    var joinAll = false
 
     private val d = resources.displayMetrics.density
     private val ink = 0xFF8A6500.toInt()
@@ -32,7 +35,7 @@ class Curve(ctx: Context) : View(ctx) {
     private val text = Paint(Paint.ANTI_ALIAS_FLAG).apply { color = 0xFF6B7280.toInt(); textSize = 11 * d }
 
     private val left = 22 * d
-    private val right = 8 * d
+    private val right = 14 * d
     private val top = 8 * d
     private val bottom = 20 * d
 
@@ -42,7 +45,7 @@ class Curve(ctx: Context) : View(ctx) {
     }
 
     override fun onMeasure(w: Int, h: Int) =
-        setMeasuredDimension(MeasureSpec.getSize(w), (130 * d).toInt())
+        setMeasuredDimension(MeasureSpec.getSize(w), (heightDp * d).toInt())
 
     private fun span() = maxOf(1, daysBetween(from, to))
     private fun x(day: String) = left + (width - left - right) * daysBetween(from, day) / span().toFloat()
@@ -62,7 +65,7 @@ class Curve(ctx: Context) : View(ctx) {
         val path = Path()
         var prev: String? = null
         for ((day, v) in points) {
-            if (prev != null && Days.plus(prev, 1) == day) path.lineTo(x(day), y(v)) else path.moveTo(x(day), y(v))
+            if (prev != null && (joinAll || Days.plus(prev, 1) == day)) path.lineTo(x(day), y(v)) else path.moveTo(x(day), y(v))
             prev = day
         }
         c.drawPath(path, line)
@@ -79,6 +82,7 @@ class Curve(ctx: Context) : View(ctx) {
 
     @SuppressLint("ClickableViewAccessibility")
     override fun onTouchEvent(e: MotionEvent): Boolean {
+        if (!isEnabled) return false
         if (e.action != MotionEvent.ACTION_UP) return true
         val frac = ((e.x - left) / (width - left - right)).coerceIn(0f, 1f)
         val day = Days.plus(from, Math.round(frac * span()))

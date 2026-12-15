@@ -1,357 +1,291 @@
 package de.rewuschel.tagesplan
 
-import android.Manifest
 import android.app.Activity
-import android.appwidget.AppWidgetManager
-import android.content.ComponentName
+import android.content.Context
 import android.content.Intent
 import android.content.res.ColorStateList
-import android.net.Uri
-import android.os.Build
 import android.os.Bundle
-import android.provider.Settings
-import android.view.LayoutInflater
+import android.view.Gravity
 import android.view.View
-import android.widget.Button
-import android.widget.CheckBox
-import android.widget.EditText
+import android.view.WindowManager
+import android.widget.FrameLayout
+import android.widget.ImageView
 import android.widget.LinearLayout
+import android.widget.ScrollView
 import android.widget.TextView
 import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.SupervisorJob
 import kotlinx.coroutines.cancel
-import kotlinx.coroutines.launch
 
+/**
+ * The app's main screen: top bar with the crisis plan always one tap away, a
+ * page area, and a bottom tab bar (Plan, Tagebuch, Notizen, Ziele, Mehr).
+ * Keeps its old class name so launcher icons and shortcuts stay valid.
+ */
 class LoginActivity : Activity() {
-    private val scope = CoroutineScope(SupervisorJob() + Dispatchers.Main)
+    val scope = CoroutineScope(SupervisorJob() + Dispatchers.Main)
 
-    private lateinit var form: View
-    private lateinit var account: View
-    private lateinit var account2: View
-    private lateinit var email: EditText
-    private lateinit var password: EditText
-    private lateinit var status: TextView
+    enum class Tab(val label: String, val icon: Int, val locked: Boolean) {
+        PLAN("Plan", R.drawable.tab_plan, false),
+        DIARY("Tagebuch", R.drawable.tab_diary, true),
+        NOTES("Notizen", R.drawable.tab_notes, true),
+        GOALS("Ziele", R.drawable.tab_goals, true),
+        MORE("Mehr", R.drawable.tab_more, false),
+    }
+
+    private lateinit var scroll: ScrollView
+    private lateinit var box: LinearLayout
+    private val tabViews = mutableMapOf<Tab, LinearLayout>()
+    private val pages = mutableMapOf<Tab, Page>()
+    var tab = Tab.PLAN
+        private set
+    /** Content is hidden until the device credential prompt returns. */
+    private var waitingForUnlock = false
+
+    fun pageFor(t: Tab): Page = pages.getOrPut(t) {
+        when (t) {
+            Tab.PLAN -> PlanPage(this)
+            Tab.DIARY -> DiaryPage(this)
+            Tab.NOTES -> NotesPage(this)
+            Tab.GOALS -> GoalsPage(this)
+            Tab.MORE -> MorePage(this)
+        }
+    }
 
     override fun onCreate(savedInstanceState: Bundle?) {
         super.onCreate(savedInstanceState)
-        setContentView(R.layout.activity_login)
-        form = findViewById(R.id.form)
-        account = findViewById(R.id.account)
-        account2 = findViewById(R.id.account2)
-        email = findViewById(R.id.email)
-        password = findViewById(R.id.password)
-        status = findViewById(R.id.status)
+        window.navigationBarColor = 0xFFFFFFFF.toInt()
+        @Suppress("DEPRECATION")
+        window.decorView.systemUiVisibility = View.SYSTEM_UI_FLAG_LIGHT_STATUS_BAR or View.SYSTEM_UI_FLAG_LIGHT_NAVIGATION_BAR
 
-        findViewById<Button>(R.id.login).setOnClickListener { login() }
-        findViewById<Button>(R.id.refresh).setOnClickListener { refresh() }
-        findViewById<Button>(R.id.pin).setOnClickListener { pinWidget() }
-        findViewById<Button>(R.id.notify).setOnClickListener { askNotify(openSettings = true) }
-        findViewById<Button>(R.id.logout).setOnClickListener {
-            Store.clearAccount(this)
-            Refresh.cancel(this)
-            PlanWidgetProvider.updateAll(this)
-            renderTypes()
-            show()
+        val root = LinearLayout(this).apply {
+            orientation = LinearLayout.VERTICAL; setBackgroundColor(0xFFFFFFFF.toInt()); fitsSystemWindows = true
         }
-        findViewById<Button>(R.id.update).setOnClickListener { updateNow() }
-        findViewById<Button>(R.id.autoupdate).setOnClickListener {
-            // Per-app "install unknown apps" switch; needed to hand the downloaded APK to the installer.
-            startActivity(Intent(Settings.ACTION_MANAGE_UNKNOWN_APP_SOURCES, Uri.parse("package:$packageName")))
+        root.addView(topBar(), LinearLayout.LayoutParams(MATCH, dp(60)))
+        scroll = ScrollView(this).apply { isFillViewport = true }
+        box = LinearLayout(this).apply { orientation = LinearLayout.VERTICAL; setPadding(0, 0, 0, dp(28)) }
+        scroll.addView(box)
+        root.addView(scroll, LinearLayout.LayoutParams(MATCH, 0, 1f))
+        root.addView(View(this).apply { setBackgroundColor(LINE) }, LinearLayout.LayoutParams(MATCH, 1))
+        root.addView(tabBar(), LinearLayout.LayoutParams(MATCH, dp(68)))
+        setContentView(root)
+
+        val saved = savedInstanceState?.getString("tab")?.let { n -> Tab.entries.firstOrNull { it.name == n } }
+        // Opened from a notification or a shortcut with a tab: go there.
+        val asked = intent.getStringExtra(EXTRA_TAB)?.let { n -> Tab.entries.firstOrNull { it.name == n } }
+        tab = saved ?: asked ?: Tab.PLAN
+        // Page drafts (a half-typed note, the login e-mail) survive rotation and process death.
+        savedInstanceState?.let { b -> for (t in Tab.entries) b.getBundle("page." + t.name)?.let { pageFor(t).restore(it) } }
+        select(tab, intent.extras.takeIf { savedInstanceState == null })
+    }
+
+    override fun onNewIntent(intent: Intent) {
+        super.onNewIntent(intent)
+        setIntent(intent)
+        handle(intent)
+    }
+
+    private fun handle(i: Intent) {
+        val t = i.getStringExtra(EXTRA_TAB)?.let { n -> Tab.entries.firstOrNull { it.name == n } } ?: return
+        select(t, i.extras)
+    }
+
+    override fun onSaveInstanceState(out: Bundle) {
+        super.onSaveInstanceState(out)
+        out.putString("tab", tab.name)
+        for ((t, p) in pages) Bundle().also { p.save(it) }.takeIf { !it.isEmpty }?.let { out.putBundle("page." + t.name, it) }
+    }
+
+    private fun topBar(): View {
+        val bar = LinearLayout(this).apply {
+            orientation = LinearLayout.HORIZONTAL; gravity = Gravity.CENTER_VERTICAL; setPadding(dp(16), 0, dp(12), 0)
         }
-        buildRemindChoices()
-        findViewById<Button>(R.id.portal).setOnClickListener {
-            startActivity(Intent(Intent.ACTION_VIEW, Uri.parse("https://meinbereich.dbkg.de/mein-therapieplan")))
+        bar.addView(ImageView(this).apply { setImageResource(R.drawable.ic_calendar); contentDescription = null },
+            LinearLayout.LayoutParams(dp(28), dp(28)))
+        bar.addView(TextView(this).apply {
+            text = "Tagesplan"; typeface = resources.getFont(R.font.nunito_800); textSize = 21f; setTextColor(INK)
+            setPadding(dp(10), 0, 0, 0)
+        }, LinearLayout.LayoutParams(0, WRAP, 1f))
+        bar.addView(TextView(this).apply {
+            text = "Krisenplan"; typeface = resources.getFont(R.font.nunito_800); textSize = 14f; setTextColor(INK)
+            gravity = Gravity.CENTER; setBackgroundResource(R.drawable.chip); setPadding(dp(14), 0, dp(14), 0)
+            contentDescription = "Krisenplan öffnen"
+            setOnClickListener { startActivity(Intent(this@LoginActivity, CrisisActivity::class.java)) }
+        }, LinearLayout.LayoutParams(WRAP, dp(36)))
+        return bar
+    }
+
+    private fun tabBar(): View {
+        val bar = LinearLayout(this).apply { orientation = LinearLayout.HORIZONTAL; setBackgroundColor(0xFFFFFFFF.toInt()) }
+        for (t in Tab.entries) {
+            val item = LinearLayout(this).apply {
+                orientation = LinearLayout.VERTICAL; gravity = Gravity.CENTER
+                contentDescription = t.label
+                setOnClickListener { select(t) }
+            }
+            val pill = FrameLayout(this)
+            pill.addView(ImageView(this).apply { setImageResource(t.icon); contentDescription = null },
+                FrameLayout.LayoutParams(dp(22), dp(22), Gravity.CENTER))
+            item.addView(pill, LinearLayout.LayoutParams(dp(56), dp(30)))
+            item.addView(TextView(this).apply {
+                text = t.label; textSize = 12f; gravity = Gravity.CENTER; setPadding(0, dp(3), 0, 0)
+            })
+            tabViews[t] = item
+            bar.addView(item, LinearLayout.LayoutParams(0, MATCH, 1f))
         }
-        show()
+        return bar
+    }
+
+    private fun paintTabs() {
+        for ((t, item) in tabViews) {
+            val on = t == tab
+            val pill = item.getChildAt(0) as FrameLayout
+            pill.background = if (on) getDrawable(R.drawable.tab_pill) else null
+            (pill.getChildAt(0) as ImageView).imageTintList = ColorStateList.valueOf(if (on) INK else 0xFF4B5563.toInt())
+            (item.getChildAt(1) as TextView).apply {
+                setTextColor(if (on) INK else 0xFF4B5563.toInt())
+                typeface = resources.getFont(if (on) R.font.nunito_800 else R.font.nunito_400)
+            }
+            item.isSelected = on
+        }
+    }
+
+    /** Switch tab. [args] are passed to the page (e.g. which appointment a note is for). */
+    fun select(t: Tab, args: Bundle? = null) {
+        if (t != tab) pageFor(tab).leave()
+        val changed = t != tab
+        tab = t
+        pageFor(t).arrive(args)
+        paintTabs()
+        secure()
+        // A credential prompt is already open: its result decides what is shown.
+        if (waitingForUnlock) return
+        if (t.locked && Lock.ask(this, REQ_UNLOCK)) {
+            showLocked()
+        } else {
+            render()
+        }
+        if (changed) scroll.scrollTo(0, 0)
+    }
+
+    /** Re-draw the current page, e.g. after data changed. */
+    fun render() {
+        if (waitingForUnlock) return
+        box.removeAllViews()
+        val p = pageFor(tab)
+        p.content = box
+        p.render()
+    }
+
+    private fun showLocked() {
+        waitingForUnlock = true
+        box.removeAllViews()
+        box.addView(TextView(this).apply {
+            text = "Gesperrt"; textSize = 15f; setTextColor(GRAY); gravity = Gravity.CENTER; setPadding(0, dp(80), 0, 0)
+        })
+    }
+
+    /** Keep diary pages out of screenshots and the recents preview while the app lock is on. */
+    private fun secure() {
+        if (tab.locked && Lock.enabled(this)) window.addFlags(WindowManager.LayoutParams.FLAG_SECURE)
+        else window.clearFlags(WindowManager.LayoutParams.FLAG_SECURE)
     }
 
     override fun onResume() {
         super.onResume()
         visible = true
-        show()
-        scope.launch {
-            kotlinx.coroutines.withContext(Dispatchers.IO) { Updates.check(this@LoginActivity) }
-            showUpdate()
-        }
+        secure()
+        if (waitingForUnlock) return
+        if (tab.locked && Lock.ask(this, REQ_UNLOCK)) showLocked() else render()
+        pageFor(tab).resumed()
     }
 
-    /** Install the newer version now if allowed, else open the release page. */
-    private fun updateNow() {
-        if (!Updates.canInstall(this)) {
-            startActivity(Intent(Intent.ACTION_VIEW, Uri.parse(Updates.PAGE)))
+    override fun onPause() {
+        visible = false
+        pageFor(tab).leave()
+        if (!isChangingConfigurations) Lock.left()
+        super.onPause()
+    }
+
+    override fun onDestroy() { scope.cancel(); super.onDestroy() }
+
+    @Deprecated("Activity result API of the framework Activity")
+    override fun onActivityResult(requestCode: Int, resultCode: Int, data: Intent?) {
+        @Suppress("DEPRECATION") super.onActivityResult(requestCode, resultCode, data)
+        if (requestCode == REQ_UNLOCK) {
+            waitingForUnlock = false
+            if (resultCode == RESULT_OK) { Lock.unlocked(); render() }
+            else if (tab.locked) select(Tab.PLAN) else render()
             return
         }
-        val btn = findViewById<Button>(R.id.update)
-        btn.text = "Lädt Update …"
-        btn.isEnabled = false
-        scope.launch {
-            val ok = kotlinx.coroutines.withContext(Dispatchers.IO) {
-                Updates.fetch()?.let { Updates.install(this@LoginActivity, it) } ?: false
-            }
-            btn.isEnabled = true
-            if (!ok) startActivity(Intent(Intent.ACTION_VIEW, Uri.parse(Updates.PAGE)))
-            showUpdate()
+        if (requestCode == REQ_CONFIRM) {
+            val run = confirmed.also { confirmed = null }
+            if (resultCode == RESULT_OK) { Lock.unlocked(); run?.invoke() }
+            return
         }
+        for (p in pages.values) if (p.result(requestCode, resultCode, data)) return
     }
 
-    private fun showUpdate() {
-        val name = Updates.available(this)
-        findViewById<Button>(R.id.update).apply {
-            visibility = if (name != null) View.VISIBLE else View.GONE
-            text = "Update $name herunterladen"
-        }
+    override fun onRequestPermissionsResult(requestCode: Int, permissions: Array<out String>, grantResults: IntArray) {
+        render()
     }
 
-    private fun buildRemindChoices() {
-        val group = findViewById<android.widget.RadioGroup>(R.id.remind)
-        val density = resources.displayMetrics.density
-        Reminders.CHOICES.forEachIndexed { i, m ->
-            val b = android.widget.RadioButton(this).apply {
-                id = View.generateViewId()
-                text = if (m == 0) "Aus" else "$m"
-                tag = m
-                buttonDrawable = null
-                gravity = android.view.Gravity.CENTER
-                setBackgroundResource(R.drawable.seg)
-                setTextColor(0xFF111827.toInt())
-                typeface = resources.getFont(R.font.nunito_800)
-                textSize = 15f
-            }
-            val lp = android.widget.RadioGroup.LayoutParams(0, (44 * density).toInt(), 1f)
-            if (i > 0) lp.marginStart = (6 * density).toInt()
-            group.addView(b, lp)
-            if (m == Store.remindMinutes(this)) b.isChecked = true
-        }
-        group.setOnCheckedChangeListener { g, checkedId ->
-            val m = g.findViewById<View>(checkedId)?.tag as? Int ?: return@setOnCheckedChangeListener
-            Store.setRemindMinutes(this, m)
-            Reminders.schedule(this)
-            if (m > 0) askNotify()
-        }
+    fun dp(v: Int) = (v * resources.displayMetrics.density).toInt()
+
+    /** Action waiting for the device credential (see [confirm]). Dropped if the screen is recreated. */
+    private var confirmed: (() -> Unit)? = null
+
+    /**
+     * Run a sensitive action (export, turning the lock off, delete) only after the device
+     * credential, every time, when the app lock is on. Without the lock it runs at once.
+     */
+    fun confirm(action: () -> Unit) {
+        if (!Lock.enabled(this) || !Lock.available(this)) { action(); return }
+        val km = getSystemService(android.app.KeyguardManager::class.java)
+        @Suppress("DEPRECATION")
+        val prompt = km.createConfirmDeviceCredentialIntent("Tagesplan", "Bitte bestätigen")
+        if (prompt == null) { action(); return }
+        confirmed = action
+        @Suppress("DEPRECATION") startActivityForResult(prompt, REQ_CONFIRM)
     }
-    override fun onPause() { visible = false; super.onPause() }
-    override fun onDestroy() { scope.cancel(); super.onDestroy() }
 
     companion object {
         /** True while the app screen is in front; the installer dialog may then open directly. */
         @Volatile var visible = false
-    }
 
-    override fun onRequestPermissionsResult(requestCode: Int, permissions: Array<out String>, grantResults: IntArray) {
-        show()
-    }
+        const val EXTRA_TAB = "tab"
+        const val EXTRA_TARGET = "target"
+        const val EXTRA_DAY = "day"
+        const val EXTRA_GOAL = "goal"
+        private const val REQ_UNLOCK = 42
+        private const val REQ_CONFIRM = 43
 
-    private fun show() {
-        val creds = Store.creds(this)
-        form.visibility = if (creds == null) View.VISIBLE else View.GONE
-        account.visibility = if (creds == null) View.GONE else View.VISIBLE
-        account2.visibility = account.visibility
-        status.text = Store.error(this) ?: ""
-        val journal = runCatching { Vault.journal(this) }.getOrDefault(Journal())
-        renderCompanion(journal)
-        val bandTitle = findViewById<TextView>(R.id.band_title)
-        val bandSub = findViewById<TextView>(R.id.band_sub)
-        if (creds == null) {
-            bandTitle.text = "Mein Therapieplan als Widget"
-            bandSub.text = "Melde dich mit deinen Zugangsdaten vom Patientenportal an."
-            return
-        }
-        val view = DayView.load(this)
-        bandTitle.text = Days.relative(view.day)
-        bandSub.text = when (view.entries.size) {
-            0 -> "Keine Termine"
-            1 -> "1 Termin"
-            else -> "${view.entries.size} Termine"
-        } + if (view.hiddenCount > 0) " · ${view.hiddenCount} ausgeblendet" else ""
-        findViewById<TextView>(R.id.who).text = "Angemeldet als ${creds.first}"
-        findViewById<TextView>(R.id.day).text = Days.long(view.day)
-        val at = Store.updatedAt(this)
-        findViewById<TextView>(R.id.updated).text = if (at > 0) "Stand ${Days.clock(at)} · aktualisiert alle 30 Min." else ""
-        findViewById<Button>(R.id.notify).visibility = if (Notify.planAlertsOn(this)) View.GONE else View.VISIBLE
-        findViewById<Button>(R.id.autoupdate).visibility = if (Updates.canInstall(this)) View.GONE else View.VISIBLE
-        renderRows(view, journal)
-        renderTypes()
-        showUpdate()
+        /** Intent that opens the app on a tab, reusing the running screen. */
+        fun open(ctx: Context, t: Tab, vararg extras: Pair<String, String>): Intent =
+            Intent(ctx, LoginActivity::class.java)
+                .addFlags(Intent.FLAG_ACTIVITY_CLEAR_TOP or Intent.FLAG_ACTIVITY_SINGLE_TOP)
+                .putExtra(EXTRA_TAB, t.name)
+                .apply { extras.forEach { (k, v) -> putExtra(k, v) } }
     }
+}
 
-    /** Entry points to the journal screens, with a short state line on each. */
-    private fun renderCompanion(j: Journal) {
-        val box = findViewById<LinearLayout>(R.id.companion)
-        box.removeAllViews()
-        val density = resources.displayMetrics.density
-        fun add(text: String, plain: Boolean, onClick: () -> Unit) {
-            val b = Button(this).apply {
-                this.text = text
-                setBackgroundResource(if (plain) R.drawable.btn_plain else R.drawable.btn_yellow)
-                typeface = resources.getFont(R.font.nunito_800); isAllCaps = true; letterSpacing = 0.04f
-                setTextColor(0xFF111827.toInt()); textSize = 14f; stateListAnimator = null
-                setOnClickListener { onClick() }
-            }
-            box.addView(b, LinearLayout.LayoutParams(LinearLayout.LayoutParams.MATCH_PARENT, (52 * density).toInt())
-                .apply { topMargin = (10 * density).toInt() })
-        }
-        val doneToday = j.checkIns.containsKey(Days.today())
-        add(if (doneToday) "Heute eingetragen · ändern" else "Wie geht es dir heute?", doneToday) {
-            startActivity(Intent(this, CheckInActivity::class.java))
-        }
-        val open = j.notes.count { it.done.isEmpty() }
-        add(if (open > 0) "Notizen für Gespräche · $open offen" else "Notizen für Gespräche", true) {
-            startActivity(Intent(this, NotesActivity::class.java))
-        }
-        add("Verlauf", true) { startActivity(Intent(this, HistoryActivity::class.java)) }
-        add("Krisenplan", true) { startActivity(Intent(this, CrisisActivity::class.java)) }
+/** One tab's content. Rebuilt into the host's page area on every [LoginActivity.render]. */
+abstract class Page(val host: LoginActivity) : Kit {
+    override val act: Activity get() = host
+    override lateinit var content: LinearLayout
 
-        if (Lock.available(this)) {
-            box.addView(CheckBox(this).apply {
-                text = "Tagebuch mit Displaysperre schützen"
-                textSize = 15f
-                setTextColor(0xFF111827.toInt())
-                buttonTintList = ColorStateList.valueOf(0xFFE0B400.toInt())
-                setPadding(12, 18, 0, 18)
-                isChecked = Lock.enabled(this@LoginActivity)
-                setOnCheckedChangeListener { _, on -> Lock.setEnabled(this@LoginActivity, on) }
-            })
-        }
-        box.addView(TextView(this).apply {
-            text = "Einträge bleiben verschlüsselt nur auf diesem Handy. Keine Cloud, kein Backup: " +
-                "deinstallieren oder Handy verlieren löscht sie."
-            textSize = 13f
-            setTextColor(0xFF6B7280.toInt())
-            setPadding((4 * density).toInt(), (8 * density).toInt(), (4 * density).toInt(), 0)
-        })
-        add("Tagebuch löschen", true) { confirmWipe() }
-    }
-
-    private fun confirmWipe() {
-        android.app.AlertDialog.Builder(this)
-            .setTitle("Tagebuch löschen?")
-            .setMessage("Alle Einschätzungen, Notizen, der Krisenplan und alte Pläne werden endgültig gelöscht.")
-            .setPositiveButton("Endgültig löschen") { _, _ -> Vault.wipe(this); show() }
-            .setNegativeButton("Abbrechen", null)
-            .show()
-    }
-
-    private fun renderRows(view: DayView, journal: Journal) {
-        val box = findViewById<LinearLayout>(R.id.rows)
-        box.removeAllViews()
-        val inf = LayoutInflater.from(this)
-        if (view.entries.isEmpty()) {
-            box.addView(TextView(this).apply {
-                text = "Keine Termine"; setPadding(32, 32, 32, 32); setTextColor(0xFF6B7280.toInt())
-                setBackgroundColor(0xFFF9FAFB.toInt())
-            })
-            return
-        }
-        view.entries.forEachIndexed { i, e ->
-            val row = inf.inflate(R.layout.widget_item, box, false)
-            val state = view.state(i)
-            val marked = state == RowState.NOW || state == RowState.NEXT
-            row.setBackgroundColor(
-                when {
-                    marked -> 0xFFFFF4C2.toInt()
-                    i % 2 == 0 -> 0xFFF9FAFB.toInt()
-                    else -> 0xFFF3F4F6.toInt()
-                }
-            )
-            row.findViewById<View>(R.id.mark).visibility = if (marked) View.VISIBLE else View.INVISIBLE
-            row.findViewById<TextView>(R.id.tag).apply {
-                visibility = if (marked) View.VISIBLE else View.GONE
-                text = if (state == RowState.NOW) "JETZT" else "ALS NÄCHSTES"
-            }
-            row.findViewById<TextView>(R.id.time).text = e.start.ifEmpty { "–" }
-            row.findViewById<TextView>(R.id.time_end).apply { text = e.end; visibility = if (e.end.isEmpty()) View.GONE else View.VISIBLE }
-            row.findViewById<TextView>(R.id.what).text = e.title
-            val notes = journal.openNotes(e.title).size
-            val noteText = when (notes) { 0 -> ""; 1 -> "1 Notiz offen"; else -> "$notes Notizen offen" }
-            val sub = listOf(e.place, e.note, noteText).filter { it.isNotBlank() }.joinToString(" · ")
-            row.findViewById<TextView>(R.id.where).apply {
-                text = sub; visibility = if (sub.isEmpty()) View.GONE else View.VISIBLE; maxLines = 6
-            }
-            row.alpha = if (state == RowState.DONE) 0.5f else 1f
-            // Tap a row to write or read notes for this kind of appointment.
-            row.setOnClickListener {
-                startActivity(Intent(this, NotesActivity::class.java).putExtra(NotesActivity.EXTRA_TARGET, e.title))
-            }
-            box.addView(row)
-        }
-    }
-
-    private fun renderTypes() {
-        val box = findViewById<LinearLayout>(R.id.types)
-        box.removeAllViews()
-        val hidden = Store.hidden(this)
-        val types = Store.knownTypes(this).entries.sortedWith(compareBy({ -it.value }, { it.key.lowercase() }))
-        for ((title, days) in types) {
-            box.addView(CheckBox(this).apply {
-                text = if (days > 1) "$title  ·  an $days Tagen" else title
-                textSize = 15f
-                setTextColor(0xFF111827.toInt())
-                buttonTintList = ColorStateList.valueOf(0xFFE0B400.toInt())
-                setPadding(12, 18, 0, 18)
-                isChecked = title !in hidden
-                setOnCheckedChangeListener { _, checked ->
-                    Store.setHidden(this@LoginActivity, title, !checked)
-                    PlanWidgetProvider.updateAll(this@LoginActivity)
-                    Reminders.schedule(this@LoginActivity)
-                    show()
-                }
-            })
-        }
-    }
-
-    private fun pinWidget() {
-        val mgr = AppWidgetManager.getInstance(this)
-        if (mgr.isRequestPinAppWidgetSupported) {
-            mgr.requestPinAppWidget(ComponentName(this, PlanWidgetProvider::class.java), null, null)
-        } else {
-            status.text = "Startbildschirm lange drücken → Widgets → Tagesplan"
-        }
-    }
-
-    /** First time: system permission dialog. After a refusal Android won't show it again, so open settings. */
-    private fun askNotify(openSettings: Boolean = false) {
-        if (Notify.planAlertsOn(this)) return
-        val prefs = getSharedPreferences("settings", MODE_PRIVATE)
-        if (Build.VERSION.SDK_INT >= 33 && !Notify.allowed(this) && !prefs.getBoolean("askedNotify", false)) {
-            prefs.edit().putBoolean("askedNotify", true).apply()
-            requestPermissions(arrayOf(Manifest.permission.POST_NOTIFICATIONS), 1)
-        } else if (openSettings) {
-            startActivity(Intent(Settings.ACTION_APP_NOTIFICATION_SETTINGS).putExtra(Settings.EXTRA_APP_PACKAGE, packageName))
-        }
-    }
-
-    private fun login() {
-        val e = email.text.toString().trim()
-        val p = password.text.toString()
-        if (e.isEmpty() || p.isEmpty()) { status.text = "E-Mail und Passwort eingeben"; return }
-        status.text = "Melde an …"
-        Store.saveCreds(this, e, p)
-        scope.launch {
-            var msg = ""
-            try {
-                Refresh.run(this@LoginActivity, notify = false)
-                Refresh.schedule(this@LoginActivity)
-                password.setText("")
-            } catch (ex: kotlinx.coroutines.CancellationException) {
-                throw ex
-            } catch (ex: LoginException) {
-                Store.clear(this@LoginActivity)
-                msg = ex.message ?: "Anmeldung fehlgeschlagen"
-            } catch (ex: Exception) {
-                Store.clear(this@LoginActivity)
-                msg = "Netzwerkfehler: ${ex.message}"
-            }
-            show()
-            if (msg.isNotEmpty()) status.text = msg else askNotify()
-        }
-    }
-
-    private fun refresh() {
-        status.text = "Lädt …"
-        scope.launch {
-            runCatching { Refresh.run(this@LoginActivity) }
-            show()
-        }
-    }
+    /** The tab was selected, with optional arguments. */
+    open fun arrive(args: Bundle?) {}
+    /** Fill [content]. */
+    abstract fun render()
+    /** The screen came back to the front. */
+    open fun resumed() {}
+    /** The tab is left or the app goes to the background: save drafts. */
+    open fun leave() {}
+    /** Keep drafts across rotation and process death. */
+    open fun save(out: Bundle) {}
+    open fun restore(state: Bundle) {}
+    /** Result of an activity this page started. True when handled. */
+    open fun result(requestCode: Int, resultCode: Int, data: Intent?): Boolean = false
 }

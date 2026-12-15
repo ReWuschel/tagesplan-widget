@@ -40,7 +40,6 @@ class CheckInActivity : Screen() {
         label("Notiz zum Tag")
         note = field("Was war heute wichtig?", lines = 4)
         button("Fertig") { save(); finish() }
-        button("Verlauf ansehen", plain = true) { save(); go(this, HistoryActivity::class.java, EXTRA_DAY to day) }
 
         section("Skalen")
         hint("Welche Skalen willst du täglich einschätzen?")

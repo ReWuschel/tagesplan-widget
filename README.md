@@ -13,7 +13,14 @@ Android home screen widget that shows today's therapy plan from the
   "install unknown apps" allowed for Tagesplan, the app downloads the APK and hands it to the
   system installer: one tap the first time, silent afterwards on Android 12+.
 
-## Journal ("Für dich")
+## App layout
+
+Bottom tabs: Plan · Tagebuch · Notizen · Ziele · Mehr. The crisis plan is a chip in the top bar on
+every tab. `LoginActivity` is the tab host (old name kept so launcher icons and shortcuts stay valid);
+each tab is a `Page` built in code from the `Kit` blocks (Kit.kt). Notifications and the widget open
+`LoginActivity.open(ctx, tab, extras)`.
+
+## Journal
 
 Works with or without portal login. Android only for now.
 
@@ -30,7 +37,14 @@ Works with or without portal login. Android only for now.
   numbers. Never behind the app lock. App icon long press opens it (static shortcut).
 - Storage: `files/journal.bin` and `files/archive.bin`, AES-256-GCM with a key in the Android
   Keystore (`Vault.kt`). No backup (`allowBackup=false`): uninstalling deletes it.
-- Optional app lock: journal screens ask for the device credential after 2 min in the background.
+- Goals (tab Ziele): self-rating 0..10 per day ("how close am I"), any past day, curve per goal,
+  rename keeps history, close when reached or put aside.
+- Backup (tab Mehr): file sealed with a user password (PBKDF2-HMAC-SHA256, 210k iterations,
+  AES-256-GCM; `Backup.kt`), saved and opened through the system file picker. Restore merges:
+  per day / note / goal the newer save wins, goal ratings combine per day, the phone's crisis plan
+  wins unless empty. The diary tab nudges when no backup exists or the last is two weeks old.
+- Optional app lock: tabs Tagebuch, Notizen, Ziele and the journal screens ask for the device
+  credential after 2 min in the background; FLAG_SECURE while on.
 
 ## iPhone (ios/)
 
