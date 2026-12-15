@@ -1,7 +1,7 @@
 # Status
 
 Live: https://bekloppt.rewuschel.de (download page) and GitHub releases (APK + version.json, used by the in-app updater).
-Current: v1.6 (2026-12-14).
+Current: v1.7 (2026-12-15).
 
 - Release: bump versionCode/versionName, `./gradlew assembleRelease`, commit, `NOTES="..." site/deploy.sh`
   (pushes master + tag, creates the GitHub release, uploads the page). Needs the `vps` ssh alias.
@@ -54,5 +54,11 @@ Current: v1.6 (2026-12-14).
   in reminders), history curves with per-day view, plan archive from this version on, crisis plan with
   call buttons and launcher shortcut, optional app lock with the device credential.
 - Encrypted on the device only (Vault.kt, Keystore AES-GCM). No backup or export yet.
-- Next slices: goals with rating curve, session reflection, homework, weekly summary, thought record,
-  skills, wins list, aftercare mode, correlations; export/backup; iPhone parts.
+
+## v1.7 (2026-12-15) tabs, goals, backup
+- Bottom tabs (Plan, Tagebuch, Notizen, Ziele, Mehr), crisis chip in the top bar, settings in Mehr.
+- Goals with 0..10 self-rating per day and a curve. Password backup file (PBKDF2 600k + AES-GCM) via
+  the system picker; restore merges. With the lock on, export/restore/lock-off/delete need the PIN.
+- Debug builds are signed with the pinned release key too, so test builds install over releases.
+- Next slices: session reflection, homework, weekly summary, thought record, skills, wins list,
+  aftercare mode, correlations; iPhone parts.
