@@ -62,3 +62,8 @@ Current: v1.7 (2026-12-15).
 - Debug builds are signed with the pinned release key too, so test builds install over releases.
 - Next slices: session reflection, homework, weekly summary, thought record, skills, wins list,
   aftercare mode, correlations; iPhone parts.
+
+## iPhone script 1.1 (2026-12-29)
+- Tall portrait widget used the row limit of the large one (7 rows, half the widget empty); it now uses its own height.
+- Time column widened (40 to 46 pt): 08:00 and 09:00 were cut off on a real iPhone.
+- Seen on a real iPhone: login, plan fetch and widget work with 1.0. Layout of 1.1 not yet confirmed there.

@@ -328,3 +328,17 @@ test("round 2: if stopping redirects fails on the phone, login falls back to sys
   assert.equal(readState(dir2).error, null)
   assert.deepEqual(st.plan.map(x => x.title), ["B"])
 })
+
+test("tall portrait widget shows nine appointments without a rest line; large shows seven", async () => {
+  const plan = Array.from({ length: 9 }, (_, i) => e(`${11 + i}:00`, `${11 + i}:45`, `Termin ${i + 1}`))
+  const texts = n => [n.text, ...(n.children || []).flatMap(texts)].filter(Boolean)
+  for (const [family, shown, rest] of [["extraLargePortrait", 9, false], ["extraLarge", 9, false], ["large", 7, true]]) {
+    const dir = tmp(); fs.mkdirSync(path.join(dir, "tagesplan"))
+    fs.writeFileSync(path.join(dir, "tagesplan", "state.json"), JSON.stringify({ plan, at: new Date("2030-01-07T10:05:00").getTime() }))
+    const env = makeEnv({ now: NOW, dir, family, screenHeight: 852, keychain: creds, fetchImpl: async () => { throw new Error("offline") } })
+    await run(env)
+    const all = texts(env.out.widget)
+    assert.equal(all.filter(t => /^Termin \d/.test(t)).length, shown, family)
+    assert.equal(all.some(t => t.includes("weitere Termine")), rest, family)
+  }
+})

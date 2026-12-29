@@ -192,7 +192,7 @@ function expandsV(n) {
   return n.children.some(c => (c.kind === "spacer" && c.len == null && n.vertical) || expandsV(c))
 }
 
-export const SIZES = { small: [170, 170], medium: [364, 170], large: [364, 382], "small-se": [148, 148], "medium-se": [321, 148], "large-se": [321, 324] }
+export const SIZES = { small: [170, 170], medium: [364, 170], large: [364, 382], "small-se": [148, 148], "medium-se": [321, 148], "large-se": [321, 324], extraLargePortrait: [364, 594] }
 
 export function render(widget, family) {
   const [w, h] = SIZES[family] || [364, 170]

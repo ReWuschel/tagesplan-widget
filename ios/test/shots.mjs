@@ -32,6 +32,7 @@ const at = new Date("2030-01-07T10:05:00").getTime()
 const fresh = { plan, at, hidden: ["Vitalzeichen"] }
 const parts = [
   await shot("small", fresh), await shot("medium", fresh), await shot("large", fresh),
+  await shot("extraLargePortrait", fresh, creds, "2030-01-07T07:15:00"),
   await shot("medium", fresh, creds, "2030-01-07T18:10:00"),
   await shot("medium", { plan: [], at }),
   await shot("small", { plan: [] }, {}),

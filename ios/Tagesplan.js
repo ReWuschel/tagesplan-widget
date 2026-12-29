@@ -8,7 +8,7 @@
 //
 // Source and updates: https://github.com/ReWuschel/tagesplan-widget (folder ios/)
 
-const VERSION = "1.0"
+const VERSION = "1.1"
 const BASE = "https://meinbereich.dbkg.de"
 const UPDATE_BASE = "https://raw.githubusercontent.com/ReWuschel/tagesplan-widget/master/ios/"
 const UA = "Mozilla/5.0 (iPhone; iOS) Tagesplan"
@@ -690,8 +690,8 @@ function row(w, e, st, i, height) {
   const op = st === "done" ? 0.45 : 1
   const tm = r.addStack()
   tm.layoutVertically()
-  tm.size = new Size(40, 0)
-  text(tm, e.start || "–", 13, "heavy", C.ink, op)
+  tm.size = new Size(46, 0)
+  text(tm, e.start || "–", 13, "heavy", C.ink, op).minimumScaleFactor = 0.8
   if (e.end) text(tm, e.end, 10, "medium", C.sub, op)
   r.addSpacer(6)
   const body = r.addStack()
@@ -748,7 +748,10 @@ function widgetHeight(family) {
   const sh = Math.max(Device.screenSize().height, Device.screenSize().width)
   const [h, large] = sh <= 667 ? [148, 324] : sh <= 812 ? [155, 345] : sh <= 852 ? [158, 354]
     : sh <= 874 ? [162, 364] : [170, 382]
-  return family === "large" || family === "extraLarge" || family === "extraLargePortrait" ? large : h
+  // The tall iPhone widget covers three medium widgets and the two gaps between them.
+  const phone = Math.min(Device.screenSize().height, Device.screenSize().width) < 500
+  if (family === "extraLargePortrait" || (family === "extraLarge" && phone)) return 2 * large - h
+  return family === "large" || family === "extraLarge" ? large : h
 }
 
 function listWidget(w, state, view, family) {

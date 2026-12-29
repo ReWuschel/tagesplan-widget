@@ -58,6 +58,7 @@ Scriptable, run it once to log in, then add a Scriptable widget and pick the scr
 - iOS decides when widgets reload. A widget run logs in at most every 15 minutes.
   Plan-change notifications fire on such a run. Reminders are scheduled as pending notifications.
 - Rows per widget follow Apple's widget size table by screen height (`widgetHeight`).
+  The tall portrait widget (`extraLargePortrait`) counts as three medium widgets plus gaps.
 - Updates: the script reads `ios/version.json` from this repo's master branch and offers the
   update in its menu. The user confirms; the script then replaces itself with `ios/Tagesplan.js`.
   Release = bump `VERSION` in the script and `ios/version.json`, push master.
