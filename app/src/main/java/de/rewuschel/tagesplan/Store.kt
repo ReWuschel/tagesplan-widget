@@ -44,11 +44,13 @@ object Store {
         cache(ctx).edit().clear().apply()
     }
 
-    /** Logout: also forget per-account settings (hidden types, seen types, reminders sent). */
+    /**
+     * Logout: also forget per-account settings (hidden types, seen types, reminders sent).
+     * Named one by one: the same file holds the app lock, which must survive a logout.
+     */
     fun clearAccount(ctx: Context) {
         clear(ctx)
-        val keep = remindMinutes(ctx)
-        settings(ctx).edit().clear().putInt("remind", keep).apply()
+        settings(ctx).edit().remove("hidden").remove("types").remove("reminded").apply()
     }
 
     private fun cache(ctx: Context) = ctx.getSharedPreferences("plan", Context.MODE_PRIVATE)
