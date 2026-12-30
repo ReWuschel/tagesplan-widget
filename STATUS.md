@@ -1,7 +1,7 @@
 # Status
 
 Live: https://bekloppt.rewuschel.de (download page) and GitHub releases (APK + version.json, used by the in-app updater).
-Current: v1.7 (2026-12-15).
+Current: v1.8 (2026-12-30).
 
 - Release: bump versionCode/versionName, `./gradlew assembleRelease`, commit, `NOTES="..." site/deploy.sh`
   (pushes master + tag, creates the GitHub release, uploads the page). Needs the `vps` ssh alias.
@@ -63,6 +63,13 @@ Current: v1.7 (2026-12-15).
 - Goals with 0..10 self-rating per day and a curve. Password backup file (PBKDF2 600k + AES-GCM) via
   the system picker; restore merges. With the lock on, export/restore/lock-off/delete need the PIN.
 - Debug builds are signed with the pinned release key too, so test builds install over releases.
+
+## v1.8 (2026-12-30) stay and reflection questions (Android only)
+- Clinic stay in Mehr: arrival, departure (5 weeks by default), "+2 weeks" button. Stored in the journal, part of the backup.
+- Reflection questions in Ziele, in rounds: every 2 weeks (default), weekly, only at the end, or off; the last
+  round is 7 days before departure. Four questions before the last round, all eight in it. Notification around 18:00.
+- "Erster Schritt" can be turned into a goal.
+- Tested in the emulator: rounds and notification with a shifted clock, rotation, update from 1.7 with a goal.
 
 ## iPhone script 1.1 (2026-12-29)
 - Tall portrait widget used the row limit of the large one (7 rows, half the widget empty); it now uses its own height.
