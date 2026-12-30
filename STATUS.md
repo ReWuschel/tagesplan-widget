@@ -10,6 +10,9 @@ Current: v1.7 (2026-12-15).
   debug key in ~/.config/.android (2026-12-14). Check the cert with apksigner before each release.
 - Known: APK responses on the page carry Content-Type twice (same value). Harmless.
 
+- License: proprietary, source visible (LICENSE, since 2026-12-30). Keep the repo public: both updaters load from it.
+- Plans for new features are not kept in this public repo.
+
 ## v1.1 (2026-11-30)
 - Portal look (Nunito, yellow bands, striped rows, dark footer), no clinic logo or name.
 - Exact alarm at each appointment start/end re-renders the widget; list scrolls to the current row.
@@ -60,8 +63,6 @@ Current: v1.7 (2026-12-15).
 - Goals with 0..10 self-rating per day and a curve. Password backup file (PBKDF2 600k + AES-GCM) via
   the system picker; restore merges. With the lock on, export/restore/lock-off/delete need the PIN.
 - Debug builds are signed with the pinned release key too, so test builds install over releases.
-- Next slices: session reflection, homework, weekly summary, thought record, skills, wins list,
-  aftercare mode, correlations; iPhone parts.
 
 ## iPhone script 1.1 (2026-12-29)
 - Tall portrait widget used the row limit of the large one (7 rows, half the widget empty); it now uses its own height.

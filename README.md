@@ -39,7 +39,7 @@ Works with or without portal login. Android only for now.
   Keystore (`Vault.kt`). No backup (`allowBackup=false`): uninstalling deletes it.
 - Goals (tab Ziele): self-rating 0..10 per day ("how close am I"), any past day, curve per goal,
   rename keeps history, close when reached or put aside.
-- Backup (tab Mehr): file sealed with a user password (PBKDF2-HMAC-SHA256, 210k iterations,
+- Backup (tab Mehr): file sealed with a user password (PBKDF2-HMAC-SHA256, 600k iterations,
   AES-256-GCM; `Backup.kt`), saved and opened through the system file picker. Restore merges:
   per day / note / goal the newer save wins, goal ratings combine per day, the phone's crisis plan
   wins unless empty. The diary tab nudges when no backup exists or the last is two weeks old.
@@ -79,3 +79,13 @@ first installs). Losing that key means users must uninstall once; keep a backup.
 
 `LiveLoginTest` runs against the real portal only if `~/.config/planwidget.env`
 (`DBKG_EMAIL=`, `DBKG_PASS=`) exists. Never commit that file.
+
+## License
+
+Proprietary, all rights reserved: see [LICENSE](LICENSE) (German, with an English summary).
+The source is public so that anyone can check what the app does. It is not open source.
+
+- Private individuals: free personal use of the official releases.
+- Clinics and other organisations: reading and testing for evaluation is fine. Operational use,
+  changes, redistribution or integration need a written agreement.
+- Third-party parts keep their own licenses: [THIRD_PARTY_NOTICES.md](THIRD_PARTY_NOTICES.md).

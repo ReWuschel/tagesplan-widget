@@ -1,0 +1,62 @@
+Tagesplan: Lizenz (proprietär, Quellcode einsehbar)
+Copyright (c) 2026 ReWuschel. Alle Rechte vorbehalten.
+
+Verbindlich ist die deutsche Fassung. An English summary follows below.
+
+1. Gegenstand
+   Diese Lizenz gilt für Quellcode, Skripte, Gestaltung, Dokumentation und
+   veröffentlichte Programmpakete dieses Repositorys ("Software"). Der Quellcode
+   ist öffentlich einsehbar. Die Software ist keine Open-Source-Software.
+
+2. Private Nutzung
+   Privatpersonen dürfen die vom Rechteinhaber veröffentlichten, unveränderten
+   Fassungen der App und des iPhone-Skripts kostenlos installieren und für
+   eigene, private Zwecke nutzen, einschließlich der dafür nötigen Kopien,
+   Updates und Sicherungen.
+
+3. Prüfung durch Organisationen
+   Unternehmen, Kliniken, Behörden, Vereine und andere Organisationen dürfen den
+   Quellcode lesen und die Software intern mit Testdaten oder eigenen Zugängen
+   der Prüfenden testen, soweit dies allein der Entscheidung über eine
+   Zusammenarbeit oder der Prüfung der Sicherheit dient. Ein Einsatz im Betrieb
+   ist davon nicht umfasst.
+
+4. Alles Weitere nur mit schriftlicher Vereinbarung
+   Ohne vorherige Vereinbarung mit dem Rechteinhaber in Textform ist
+   insbesondere nicht gestattet:
+   a) Einsatz oder Bereitstellung der Software durch oder für eine Organisation,
+      auch wenn diese gemeinnützig ist oder kein Entgelt verlangt,
+   b) Bearbeitung, Übersetzung oder Übernahme von Teilen in andere Software,
+   c) Verbreitung, öffentliche Zugänglichmachung, Vermietung oder Verkauf,
+   d) Entfernen von Urheber- oder Lizenzhinweisen.
+   Eine solche Vereinbarung ist in der Regel vergütungspflichtig.
+
+5. Unberührte Rechte
+   Zwingende gesetzliche Rechte, insbesondere nach den §§ 69d und 69e UrhG, und
+   die Rechte, die anderen GitHub-Nutzern nach den GitHub-Nutzungsbedingungen
+   zustehen (Ansehen und Forken auf GitHub), bleiben unberührt.
+
+6. Bestandteile Dritter
+   Bestandteile Dritter stehen unter ihren eigenen Lizenzen. Siehe
+   THIRD_PARTY_NOTICES.md. Diese Lizenz schränkt sie nicht ein.
+
+7. Gewährleistung und Haftung
+   Die Software wird unentgeltlich und ohne Zusage bestimmter Eigenschaften
+   bereitgestellt. Verbindlich ist immer der Plan der Klinik. Der Rechteinhaber
+   haftet nur für Vorsatz und grobe Fahrlässigkeit. Die Haftung für Schäden aus
+   der Verletzung von Leben, Körper oder Gesundheit, für arglistig verschwiegene
+   Mängel und nach dem Produkthaftungsgesetz bleibt unberührt.
+
+8. Kontakt
+   Anfragen für weitergehende Rechte: https://github.com/ReWuschel
+
+------------------------------------------------------------------------------
+English summary (not binding)
+
+All rights reserved. The source is visible, but this is not open source.
+Private individuals may install and use the official, unmodified releases for
+free for personal use. Organisations, including non-profit ones, may read the
+code and test it internally for evaluation only. Operational use, modification,
+redistribution and integration require a prior written agreement, normally for a
+fee. Mandatory statutory rights, GitHub's terms and third-party licenses remain
+unaffected.
