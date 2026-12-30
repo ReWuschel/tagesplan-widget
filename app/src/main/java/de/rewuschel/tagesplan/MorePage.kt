@@ -14,7 +14,7 @@ import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.launch
 import kotlinx.coroutines.withContext
 
-/** Tab "Mehr": backup, app lock, reminders, hidden appointment types, account, delete. */
+/** Tab "Mehr": stay, backup, app lock, reminders, hidden appointment types, account, delete. */
 class MorePage(host: LoginActivity) : Page(host) {
     private var status = ""
     private var showAllTypes = false
@@ -22,7 +22,9 @@ class MorePage(host: LoginActivity) : Page(host) {
     private var exportPassword: CharArray? = null
 
     override fun render() {
-        band("Mehr", "Sicherung, Einstellungen und Konto.")
+        band("Mehr", "Aufenthalt, Sicherung, Einstellungen und Konto.")
+
+        renderStay()
 
         section("Sicherung")
         val last = Backups.last(act)
@@ -88,10 +90,59 @@ class MorePage(host: LoginActivity) : Page(host) {
         }
 
         section("Daten löschen")
-        hint("Löscht Einschätzungen, Notizen, Ziele, Krisenplan und alte Pläne auf diesem Handy.")
+        hint("Löscht Einschätzungen, Notizen, Ziele, Reflexionen, Aufenthalt, Krisenplan und alte Pläne auf diesem Handy.")
         button("Tagebuch löschen", plain = true) { host.confirm { confirmWipe() } }
 
         footer()
+    }
+
+    private fun renderStay() {
+        section("Aufenthalt")
+        val stay = Vault.journal(act).stay
+        if (!stay.isSet()) {
+            hint("Trag deine Ankunft ein. Die Abreise wird auf 5 Wochen gesetzt, du kannst sie ändern oder verlängern.")
+            button("Ankunft eintragen") { pickDay(Days.today(), max = "") { d -> saveStay { it.withArrival(d) } } }
+            return
+        }
+        val row = LinearLayout(act).apply { orientation = LinearLayout.HORIZONTAL }
+        content.addView(row, lp(top = 12, side = 16))
+        fun date(name: String, day: String, start: Int, onClick: () -> Unit) {
+            val box = card(row, onClick = onClick)
+            box.layoutParams = LinearLayout.LayoutParams(0, WRAP, 1f).apply { marginStart = dp(start) }
+            cardText(name, box, 12f, GRAY)
+            cardText(Days.full(day), box, 17f, bold = true)
+            cardText("Antippen zum Ändern", box, 12f, GRAY)
+        }
+        date("Ankunft", stay.arrival, 0) { pickDay(stay.arrival, max = "") { d -> saveStay { it.withArrival(d) } } }
+        date("Abreise", stay.departure, 8) {
+            pickDay(stay.departure, min = Days.plus(stay.arrival, 1), max = "") { d -> saveStay { it.copy(departure = d) } }
+        }
+        val left = Curve.daysBetween(Days.today(), stay.departure)
+        hint(stay.length() + when {
+            Days.today() < stay.arrival || left < 0 -> ""
+            left == 0 -> " · Abreise heute"
+            left == 1 -> " · noch 1 Tag"
+            else -> " · noch $left Tage"
+        })
+        button("+ 2 Wochen verlängern") { saveStay { it.extended() } }
+
+        label("Reflexionsfragen: wie oft?")
+        segments(Stay.PACES, stay.pace) { p -> saveStay { it.copy(pace = p) } }
+        val rounds = stay.rounds()
+        hint(if (rounds.isEmpty()) "Keine Erinnerung. Die Fragen findest du trotzdem im Tab „Ziele“."
+             else "Erinnerung gegen 18 Uhr: " + rounds.joinToString(", ") { Days.short(it) })
+        button("Aufenthalt entfernen", plain = true) {
+            AlertDialog.Builder(act).setMessage("Ankunft und Abreise entfernen? Deine Antworten bleiben.")
+                .setPositiveButton("Entfernen") { _, _ -> saveStay { it.copy(arrival = "", departure = "") } }
+                .setNegativeButton("Abbrechen", null).show()
+        }
+    }
+
+    private fun saveStay(change: (Stay) -> Stay) {
+        val s = Vault.editJournal(act) { it.copy(stay = change(it.stay).copy(savedAt = System.currentTimeMillis())) }.stay
+        ReflectionReminders.stayChanged(act)
+        if (s.rounds().isNotEmpty()) (host.pageFor(LoginActivity.Tab.PLAN) as PlanPage).askNotify()
+        host.render()
     }
 
     private fun checkbox(text: String, on: Boolean, onChange: (Boolean) -> Unit) = CheckBox(act).apply {
@@ -134,8 +185,8 @@ class MorePage(host: LoginActivity) : Page(host) {
     private fun confirmWipe() {
         AlertDialog.Builder(act)
             .setTitle("Tagebuch löschen?")
-            .setMessage("Alle Einschätzungen, Notizen, Ziele, der Krisenplan und alte Pläne werden endgültig gelöscht.")
-            .setPositiveButton("Endgültig löschen") { _, _ -> Vault.wipe(act); host.render() }
+            .setMessage("Alle Einschätzungen, Notizen, Ziele, Reflexionen, der Aufenthalt, der Krisenplan und alte Pläne werden endgültig gelöscht.")
+            .setPositiveButton("Endgültig löschen") { _, _ -> Vault.wipe(act); ReflectionReminders.stayChanged(act); host.render() }
             .setNegativeButton("Abbrechen", null)
             .show()
     }
@@ -262,13 +313,14 @@ class MorePage(host: LoginActivity) : Page(host) {
             host.render()
             val j = content.journal
             val msg = "Vom ${Days.full(Days.dayOf(content.created))}: ${j.checkIns.size} Tage, ${j.notes.size} Notizen, " +
-                (if (j.goals.size == 1) "1 Ziel" else "${j.goals.size} Ziele") + (if (j.crisis != Crisis()) ", Krisenplan" else "") + ", ${content.archive.size} Plan-Tage.\n\n" +
+                (if (j.goals.size == 1) "1 Ziel" else "${j.goals.size} Ziele") +
+                (when (j.reflections.size) { 0 -> ""; 1 -> ", 1 Reflexion"; else -> ", ${j.reflections.size} Reflexionen" }) + (if (j.crisis != Crisis()) ", Krisenplan" else "") + ", ${content.archive.size} Plan-Tage.\n\n" +
                 "Mit dem Stand auf diesem Handy zusammenführen? Bei doppelten Einträgen gewinnt der neuere. " +
                 "Was du seit der Sicherung gelöscht hast, kommt dabei zurück."
             AlertDialog.Builder(act).setTitle("Sicherung einspielen").setMessage(msg)
                 .setPositiveButton("Zusammenführen") { _, _ ->
                     status = try {
-                        Vault.restore(act, content); "Sicherung eingespielt."
+                        Vault.restore(act, content); ReflectionReminders.stayChanged(act); "Sicherung eingespielt."
                     } catch (e: Exception) {
                         "Einspielen fehlgeschlagen: ${e.message}"
                     }
@@ -295,7 +347,7 @@ object Backups {
     /** A hint line for the diary tab, or null when no reminder is due. */
     fun nudge(ctx: Context, j: Journal): String? {
         val last = last(ctx)
-        val entries = j.checkIns.size + j.notes.size + j.goals.size
+        val entries = j.checkIns.size + j.notes.size + j.goals.size + j.reflections.size
         return when {
             last == 0L && entries >= 5 -> "Noch keine Sicherung. Unter „Mehr“ kannst du eine verschlüsselte Sicherung anlegen."
             last > 0L && Curve.daysBetween(Days.dayOf(last), Days.today()) >= 14 && entries > 0 ->

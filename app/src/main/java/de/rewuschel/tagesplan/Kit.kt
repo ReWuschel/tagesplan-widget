@@ -145,13 +145,16 @@ interface Kit {
         return title
     }
 
-    fun pickDay(current: String, onPick: (String) -> Unit) {
+    /** Date picker. [min] and [max] are yyyy-MM-dd, "" for no limit; by default no future days. */
+    fun pickDay(current: String, min: String = "", max: String = Days.today(), onPick: (String) -> Unit) {
         val cal = Calendar.getInstance()
         runCatching { cal.time = SimpleDateFormat("yyyy-MM-dd", Locale.GERMANY).parse(current)!! }
         DatePickerDialog(act, { _, y, m, d ->
             onPick(String.format(Locale.ROOT, "%04d-%02d-%02d", y, m + 1, d))
         }, cal.get(Calendar.YEAR), cal.get(Calendar.MONTH), cal.get(Calendar.DAY_OF_MONTH)).apply {
-            datePicker.maxDate = System.currentTimeMillis()
+            // Noon keeps the limit on the right day across daylight saving changes.
+            if (min.isNotEmpty()) Days.at(min, "12:00")?.let { datePicker.minDate = it }
+            if (max.isNotEmpty()) Days.at(max, "12:00")?.let { datePicker.maxDate = it }
         }.show()
     }
 

@@ -78,6 +78,7 @@ class LoginActivity : Activity() {
         // Page drafts (a half-typed note, the login e-mail) survive rotation and process death.
         savedInstanceState?.let { b -> for (t in Tab.entries) b.getBundle("page." + t.name)?.let { pageFor(t).restore(it) } }
         select(tab, intent.extras.takeIf { savedInstanceState == null })
+        ReflectionReminders.schedule(this)
     }
 
     override fun onNewIntent(intent: Intent) {

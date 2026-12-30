@@ -65,6 +65,7 @@ class ReminderReceiver : BroadcastReceiver() {
 class BootReceiver : BroadcastReceiver() {
     override fun onReceive(ctx: Context, intent: Intent) {
         Reminders.schedule(ctx)
+        ReflectionReminders.schedule(ctx)
         PlanWidgetProvider.updateAll(ctx)
         if (Store.creds(ctx) != null) Refresh.schedule(ctx)
     }

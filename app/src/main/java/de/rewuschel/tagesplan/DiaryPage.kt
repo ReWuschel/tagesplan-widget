@@ -5,8 +5,8 @@ import java.util.Locale
 
 /**
  * Tab "Tagebuch": today's check-in on top, one curve per scale over a chosen range,
- * and everything about one picked day (check-in, notes, goal ratings, that day's
- * plan from the archive). Any past day can be opened and filled in later.
+ * and everything about one picked day (check-in, notes, goal ratings, reflection
+ * answers, that day's plan from the archive). Any past day can be opened and filled in later.
  */
 class DiaryPage(host: LoginActivity) : Page(host) {
     private var range = 30
@@ -85,6 +85,11 @@ class DiaryPage(host: LoginActivity) : Page(host) {
         if (rated.isNotEmpty()) {
             label("Ziele")
             for ((g, r) in rated) hint("${g.title}: ${r.value}/10" + if (r.note.isNotBlank()) " · ${r.note}" else "")
+        }
+
+        j.reflections[day]?.let { r ->
+            label("Reflexion")
+            for (q in Reflection.QUESTIONS) r.answers[q.key]?.let { hint("${q.title}: $it") }
         }
 
         val plan = Vault.archive(act)[day]

@@ -56,14 +56,19 @@ data class Journal(
     val crisis: Crisis = Crisis(),
     val scales: List<String> = Journal.DEFAULT_SCALES,
     val goals: List<Goal> = emptyList(),
+    val stay: Stay = Stay(),
+    val reflections: Map<String, Reflection> = emptyMap(),
 ) {
     fun withGoal(g: Goal): Journal = copy(goals = goals.map { if (it.id == g.id) g else it } + listOfNotNull(g.takeIf { n -> goals.none { it.id == n.id } }))
     fun withoutGoal(id: String): Journal = copy(goals = goals.filter { it.id != id })
     fun goal(id: String): Goal? = goals.firstOrNull { it.id == id }
-    fun isEmpty() = checkIns.isEmpty() && notes.isEmpty() && goals.isEmpty() && crisis == Crisis()
+    fun isEmpty() = checkIns.isEmpty() && notes.isEmpty() && goals.isEmpty() && reflections.isEmpty() && crisis == Crisis()
 
     fun withCheckIn(c: CheckIn): Journal =
         copy(checkIns = if (c.isEmpty()) checkIns - c.day else checkIns + (c.day to c))
+
+    fun withReflection(r: Reflection): Journal =
+        copy(reflections = if (r.isEmpty()) reflections - r.day else reflections + (r.day to r))
 
     fun withNote(n: Note): Journal = copy(notes = notes.filter { it.id != n.id } + n)
     fun withoutNote(id: String): Journal = copy(notes = notes.filter { it.id != id })
@@ -103,6 +108,14 @@ data class Journal(
                             put(JSONObject().put("day", r.day).put("value", r.value).put("note", r.note).put("savedAt", r.savedAt))
                         }
                     }))
+            }
+        })
+        .put("stay", JSONObject().put("arrival", stay.arrival).put("departure", stay.departure)
+            .put("pace", stay.pace).put("savedAt", stay.savedAt))
+        .put("reflections", JSONArray().apply {
+            reflections.values.sortedBy { it.day }.forEach { r ->
+                put(JSONObject().put("day", r.day).put("savedAt", r.savedAt)
+                    .put("answers", JSONObject().apply { r.answers.forEach { (k, v) -> put(k, v) } }))
             }
         })
 
@@ -155,12 +168,24 @@ data class Journal(
                         g.optString("closed"), ratings, g.optLong("savedAt"))
                 }
             }
-            return Journal(checkIns, notes, crisis, scales, goals)
+            val s = o.optJSONObject("stay") ?: JSONObject()
+            val pace = s.optInt("pace", Stay.TWO_WEEKS).takeIf { p -> Stay.PACES.any { it.first == p } } ?: Stay.TWO_WEEKS
+            val stay = Stay(s.optString("arrival"), s.optString("departure"), pace, s.optLong("savedAt"))
+            val reflections = mutableMapOf<String, Reflection>()
+            o.optJSONArray("reflections")?.let { arr ->
+                for (i in 0 until arr.length()) {
+                    val r = arr.getJSONObject(i)
+                    val a = r.optJSONObject("answers") ?: JSONObject()
+                    val day = r.getString("day")
+                    reflections[day] = Reflection(day, a.keys().asSequence().associateWith { a.getString(it) }, r.optLong("savedAt"))
+                }
+            }
+            return Journal(checkIns, notes, crisis, scales, goals, stay, reflections)
         }
 
         /**
-         * Combine a restored backup with what is on the phone. Per day, note and goal the
-         * newer save wins; goal ratings are combined per day the same way. The crisis plan
+         * Combine a restored backup with what is on the phone. Per day, note, goal, reflection
+         * and for the stay the newer save wins; goal ratings are combined per day the same way. The crisis plan
          * and the scale choice on the phone win unless the phone has none.
          */
         fun merge(local: Journal, other: Journal): Journal {
@@ -173,6 +198,8 @@ data class Journal(
                 val ratings = l.flatMap { it.ratings }.groupBy { it.day }.values.map { rs -> rs.maxBy { it.savedAt } }
                 base.copy(ratings = ratings.sortedBy { it.day })
             }
+            val reflections = (local.reflections.values + other.reflections.values)
+                .groupBy { it.day }.mapValues { (_, l) -> l.maxBy { it.savedAt } }
             val order = local.goals.map { it.id }
             return Journal(
                 checkIns,
@@ -180,6 +207,8 @@ data class Journal(
                 if (local.crisis == Crisis()) other.crisis else local.crisis,
                 if (local.isEmpty()) other.scales else local.scales,
                 goals.sortedBy { g -> order.indexOf(g.id).let { if (it < 0) Int.MAX_VALUE else it } },
+                if (other.stay.savedAt > local.stay.savedAt) other.stay else local.stay,
+                reflections,
             )
         }
 

@@ -35,6 +35,7 @@ class PlanWidgetProvider : AppWidgetProvider() {
             Intent.ACTION_TIME_CHANGED, Intent.ACTION_TIMEZONE_CHANGED -> {
                 updateAll(ctx)
                 Reminders.schedule(ctx)
+                ReflectionReminders.schedule(ctx)
             }
         }
     }

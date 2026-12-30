@@ -16,6 +16,7 @@ object Notify {
     private const val CHANNEL = "plan-change"
     private const val REMIND = "remind"
     private const val UPDATE = "update"
+    private const val REFLECT = "reflect"
 
     private fun channel(ctx: Context): NotificationManager {
         val nm = ctx.getSystemService(NotificationManager::class.java)
@@ -38,6 +39,13 @@ object Notify {
             nm.createNotificationChannel(
                 NotificationChannel(UPDATE, "App-Updates", NotificationManager.IMPORTANCE_DEFAULT).apply {
                     description = "Neue Version der App verfügbar"
+                }
+            )
+        }
+        if (nm.getNotificationChannel(REFLECT) == null) {
+            nm.createNotificationChannel(
+                NotificationChannel(REFLECT, "Reflexionsfragen", NotificationManager.IMPORTANCE_DEFAULT).apply {
+                    description = "Erinnerung an die Reflexionsfragen während des Aufenthalts"
                 }
             )
         }
@@ -122,6 +130,26 @@ object Notify {
             .setTimeoutAfter(minutes * 60_000L + 15 * 60_000L)
             .build()
         channel(ctx).notify(Reminders.key(e).hashCode(), n)
+    }
+
+    /** A round of reflection questions is due. Opens the goals tab, where it stays until answered. */
+    fun reflection(ctx: Context) {
+        if (!allowed(ctx)) return
+        val open = PendingIntent.getActivity(
+            ctx, 10, LoginActivity.open(ctx, LoginActivity.Tab.GOALS),
+            PendingIntent.FLAG_IMMUTABLE or PendingIntent.FLAG_UPDATE_CURRENT,
+        )
+        val n = android.app.Notification.Builder(ctx, REFLECT)
+            .setSmallIcon(R.drawable.ic_notify)
+            .setColor(0xFFFFCC00.toInt())
+            .setContentTitle("Zeit für deine Reflexionsfragen")
+            .setContentText("Wenn es gerade passt. Du findest sie im Tab „Ziele“.")
+            .setCategory(android.app.Notification.CATEGORY_REMINDER)
+            .private(ctx, REFLECT, "Du hast eine Erinnerung")
+            .setContentIntent(open)
+            .setAutoCancel(true)
+            .build()
+        channel(ctx).notify(5, n)
     }
 
     fun update(ctx: Context, info: Updates.Info) {

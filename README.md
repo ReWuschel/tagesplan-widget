@@ -39,6 +39,12 @@ Works with or without portal login. Android only for now.
   Keystore (`Vault.kt`). No backup (`allowBackup=false`): uninstalling deletes it.
 - Goals (tab Ziele): self-rating 0..10 per day ("how close am I"), any past day, curve per goal,
   rename keeps history, close when reached or put aside.
+- Stay (tab Mehr, `Stay` in Reflection.kt): arrival and departure, 5 weeks by default, "+2 weeks" button.
+- Reflection questions (tab Ziele): open questions, any of them may stay empty, earlier answers show
+  below each field. During the stay they come up in rounds: every 2 weeks (default), weekly, only at
+  the end, or never. The last round is always 7 days before departure and moves with it. Rounds before
+  it ask the four questions that look back; the last one asks all eight. A round sends one notification
+  around 18:00 and stays as a card in the tab until answered. The "first step" can be turned into a goal.
 - Backup (tab Mehr): file sealed with a user password (PBKDF2-HMAC-SHA256, 600k iterations,
   AES-256-GCM; `Backup.kt`), saved and opened through the system file picker. Restore merges:
   per day / note / goal the newer save wins, goal ratings combine per day, the phone's crisis plan
