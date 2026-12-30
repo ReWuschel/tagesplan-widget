@@ -1,7 +1,7 @@
 # Status
 
 Live: https://bekloppt.rewuschel.de (download page) and GitHub releases (APK + version.json, used by the in-app updater).
-Current: v1.8 (2026-12-30).
+Current: v1.8.1 (2026-12-30).
 
 - Release: bump versionCode/versionName, `./gradlew assembleRelease`, commit, `NOTES="..." site/deploy.sh`
   (pushes master + tag, creates the GitHub release, uploads the page). Needs the `vps` ssh alias.
@@ -70,6 +70,9 @@ Current: v1.8 (2026-12-30).
   round is 7 days before departure. Four questions before the last round, all eight in it. Notification around 18:00.
 - "Erster Schritt" can be turned into a goal.
 - Tested in the emulator: rounds and notification with a shifted clock, rotation, update from 1.7 with a goal.
+
+## v1.8.1 (2026-12-30)
+- Logout no longer turns off the app lock (it cleared the whole settings file). The last-backup date survives too.
 
 ## iPhone script 1.1 (2026-12-29)
 - Tall portrait widget used the row limit of the large one (7 rows, half the widget empty); it now uses its own height.
